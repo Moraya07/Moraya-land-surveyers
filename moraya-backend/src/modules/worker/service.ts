@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext } from '../../types/env';
-import { AppError } from '../../lib/errors';
+import { AppError, fromSupabaseError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { todayIST, isFutureIST } from '../../lib/dates';
 import {
@@ -237,7 +237,7 @@ export async function createWork(
       });
 
       if (error) {
-        throw error;
+        throw fromSupabaseError(error);
       }
     }
   } catch (error) {
@@ -417,7 +417,7 @@ export async function submitWork(
   });
 
   if (error) {
-    throw error;
+    throw fromSupabaseError(error);
   }
 
   await writeAudit(db, {
@@ -464,7 +464,7 @@ export async function cancelWork(
   });
 
   if (error) {
-    throw error;
+    throw fromSupabaseError(error);
   }
 
   await writeAudit(db, {

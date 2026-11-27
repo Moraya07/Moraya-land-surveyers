@@ -45,7 +45,7 @@ Not runtime-verified: run `npm run typecheck`, `npm test`, `npm run lint` and th
 | Hard delete forbidden for financial records | PASS. Deletes exist only for permission rows (users), invoice child rows replaced on edit, and compensating deletion of a work entry created earlier in the same failed request (worker) |
 | Words "profit" / "loss" absent | PASS |
 | No `any` | NOTE: 3 reports places use `any` for Supabase query builders, silenced with eslint-disable comments |
-| Tables/columns only from A8 | NOTE: one extra database function, `update_invoice_draft` (see supabase/migrations). Not in A8 |
+| Tables/columns only from A8 | NOTE: one extra database function, `update_invoice_draft`; the full schema is in the moraya-sql folder |
 | Supabase call budget (<=30, worker <=12) | NOT VERIFIED by static review |
 
 ## Changes made in this pass
@@ -53,3 +53,4 @@ Not runtime-verified: run `npm run typecheck`, `npm test`, `npm run lint` and th
 - Fixed all lint errors.
 - Worker endpoints and worker dashboard open to any authenticated employee.
 - Verification module made self-contained.
+- Worker RPC errors (submit / resubmit / cancel) are now converted with `fromSupabaseError`, so state errors return 409 instead of 500.

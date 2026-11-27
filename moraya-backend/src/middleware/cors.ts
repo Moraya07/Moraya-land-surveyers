@@ -38,5 +38,5 @@ export const cors: MiddlewareHandler<AppEnv> = async (
     maxAge: 86400,
   });
 
-  await middleware(c, next);
+  return middleware(c, next);
 };

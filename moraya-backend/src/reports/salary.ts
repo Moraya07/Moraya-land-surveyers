@@ -231,6 +231,7 @@ function sumSalary(rows: SalaryRow[]): {
 
 async function fetchSalaryRows(
   db: SupabaseClient,
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   configure: (query: any) => any,
   orderColumn = 'period_month',
 ): Promise<SalaryRow[]> {

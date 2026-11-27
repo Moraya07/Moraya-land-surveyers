@@ -22,7 +22,7 @@ export interface IncomeListItem {
   createdAt: string;
 }
 
-export interface IncomeRecord extends IncomeListItem {}
+export type IncomeRecord = IncomeListItem;
 
 export interface IncomeTotals {
   receivedPaise: number;

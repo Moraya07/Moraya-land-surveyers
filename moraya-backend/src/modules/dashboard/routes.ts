@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../../types/env';
 import { ok } from '../../lib/response';
 import { parseQuery } from '../../lib/validate';
-import { requireAdmin, requireRole } from '../../middleware/rbac';
+import { requireAdmin } from '../../middleware/rbac';
 import { adminDashboardQuerySchema } from './schemas';
 import {
   getAdminDashboard,
@@ -32,7 +32,6 @@ dashboardRoutes.get(
 
 dashboardRoutes.get(
   '/worker/dashboard',
-  requireRole('WORKER'),
   async (c) => {
     const data = await getWorkerDashboard(
       c.var.db,

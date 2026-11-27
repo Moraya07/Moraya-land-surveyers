@@ -23,7 +23,7 @@ export interface SalaryDto {
   createdAt: string;
 }
 
-export interface SalaryRecord extends SalaryDto {}
+export type SalaryRecord = SalaryDto;
 
 export interface SalaryTotals {
   amountPaise: number;

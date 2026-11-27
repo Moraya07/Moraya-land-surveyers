@@ -8,6 +8,7 @@ import type {
 } from './core';
 import { buildResult, fetchRows } from './core';
 
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
 
 const SELECT_WORK = `
@@ -371,7 +372,7 @@ function aggregateOverallSite(rows: Row[]): {
   let visits = 0;
   let totalExpense = 0;
 
-  for (const [id, siteRows] of groups) {
+  for (const [, siteRows] of groups) {
     const first = siteRows[0];
 
     if (!first) {

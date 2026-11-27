@@ -11,7 +11,7 @@ import { registerRoutes } from './routes';
 const app = new Hono<AppEnv>();
 
 app.use('*', requestId);
-app.use('*', cors());
+app.use('*', cors);
 
 app.use('*', async (c, next) => {
   if (c.req.path === '/api' || c.req.path.startsWith('/api/')) {

@@ -2,10 +2,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VerificationStatus } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
-import {
-  mapWorkEntryRow,
-  type WorkEntryListItem,
-} from '../work/repo';
 import type { VerificationQueueQuery } from './schemas';
 
 type DbRecord = Record<string, unknown>;
@@ -73,6 +69,308 @@ function nullableString(
   const value = record[key];
 
   return typeof value === 'string' ? value : null;
+}
+
+// Local copies of the work-entry shapes: modules never import from other modules.
+export interface ActorRef {
+  id: string;
+  name: string;
+}
+
+export interface WorkEntryListItem {
+  id: string;
+  entryNo: string;
+  workDate: string;
+  workTime: string;
+  status: VerificationStatus;
+  site: {
+    id: string;
+    name: string;
+    clientName: string;
+  };
+  surveyor: {
+    id: string;
+    name: string;
+    employeeCode: string;
+  };
+  assistant: {
+    id: string;
+    name: string;
+    employeeCode: string;
+  } | null;
+  expense: {
+    id: string;
+    expenseNo: string;
+    amountPaise: number;
+    category: string;
+    status: VerificationStatus;
+  } | null;
+  remarks: string | null;
+  version: number;
+  reviewReason: string | null;
+  submittedAt: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface WorkEntryVersion {
+  version: number;
+  action: string;
+  actorName: string | null;
+  reason: string | null;
+  snapshot: object;
+  createdAt: string;
+}
+
+export interface WorkEntryDetail extends WorkEntryListItem {
+  verifiedBy: ActorRef | null;
+  versions: WorkEntryVersion[];
+}
+
+function requiredNumber(
+  record: DbRecord,
+  key: string,
+): number {
+  const value = record[key];
+
+  if (typeof value !== 'number') {
+    throw AppError.internal();
+  }
+
+  return value;
+}
+
+function requiredObject(
+  record: DbRecord,
+  key: string,
+): DbRecord {
+  const value = record[key];
+
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    throw AppError.internal();
+  }
+
+  return value as DbRecord;
+}
+
+function mapExpense(value: unknown): WorkEntryListItem['expense'] {
+  const expense = asRelation(value);
+
+  if (!expense) {
+    return null;
+  }
+
+  return {
+    id: requiredString(expense, 'id'),
+    expenseNo: requiredString(expense, 'expense_no'),
+    amountPaise: requiredNumber(expense, 'amount_paise'),
+    category: requiredString(expense, 'category'),
+    status: requiredString(expense, 'status') as VerificationStatus,
+  };
+}
+
+/**
+ * Maps one work_entries row and its PostgREST embeds
+ * into the documented WorkEntryListItem response shape.
+ */
+export function mapWorkEntryRow(value: unknown): WorkEntryListItem {
+  const row = asRecord(value);
+
+  const site = requiredObject(row, 'site');
+  const surveyor = requiredObject(row, 'surveyor');
+  const assistant = asRelation(row.assistant);
+
+  const rawWorkTime = requiredString(row, 'work_time');
+
+  return {
+    id: requiredString(row, 'id'),
+    entryNo: requiredString(row, 'entry_no'),
+    workDate: requiredString(row, 'work_date'),
+    workTime: rawWorkTime.slice(0, 5),
+    status: requiredString(row, 'status') as VerificationStatus,
+
+    site: {
+      id: requiredString(site, 'id'),
+      name: requiredString(site, 'name'),
+      clientName: requiredString(site, 'client_name'),
+    },
+
+    surveyor: {
+      id: requiredString(surveyor, 'id'),
+      name: requiredString(surveyor, 'name'),
+      employeeCode: requiredString(surveyor, 'employee_code'),
+    },
+
+    assistant: assistant
+      ? {
+          id: requiredString(assistant, 'id'),
+          name: requiredString(assistant, 'name'),
+          employeeCode: requiredString(assistant, 'employee_code'),
+        }
+      : null,
+
+    expense: mapExpense(row.expense),
+
+    remarks: nullableString(row, 'remarks'),
+    version: requiredNumber(row, 'version'),
+    reviewReason: nullableString(row, 'review_reason'),
+    submittedAt: nullableString(row, 'submitted_at'),
+    verifiedAt: nullableString(row, 'verified_at'),
+    createdAt: requiredString(row, 'created_at'),
+  };
+}
+
+export async function getEmployeeNames(
+  db: SupabaseClient,
+  employeeIds: string[],
+): Promise<Map<string, string>> {
+  const uniqueIds = [...new Set(employeeIds.filter(Boolean))];
+
+  if (uniqueIds.length === 0) {
+    return new Map();
+  }
+
+  const { data, error } = await db
+    .from('employees')
+    .select('id,name')
+    .in('id', uniqueIds);
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  const names = new Map<string, string>();
+
+  for (const value of data ?? []) {
+    const row = asRecord(value);
+    const id = row.id;
+    const name = row.name;
+
+    if (typeof id === 'string' && typeof name === 'string') {
+      names.set(id, name);
+    }
+  }
+
+  return names;
+}
+
+export function mapWorkEntryVersion(
+  value: unknown,
+  actorNames: Map<string, string>,
+): WorkEntryVersion {
+  const row = asRecord(value);
+  const actorId = nullableString(row, 'actor_id');
+  const rawSnapshot = row.snapshot;
+
+  return {
+    version: requiredNumber(row, 'version'),
+    action: requiredString(row, 'action'),
+    actorName: actorId ? actorNames.get(actorId) ?? null : null,
+    reason: nullableString(row, 'reason'),
+    snapshot:
+      typeof rawSnapshot === 'object' && rawSnapshot !== null
+        ? rawSnapshot
+        : {},
+    createdAt: requiredString(row, 'created_at'),
+  };
+}
+
+const WORK_ENTRY_SELECT =
+  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,status)';
+
+async function fetchWorkEntryRow(
+  db: SupabaseClient,
+  id: string,
+): Promise<DbRecord | null> {
+  const { data, error } = await db
+    .from('work_entries')
+    .select(WORK_ENTRY_SELECT)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  return data ? asRecord(data) : null;
+}
+
+async function fetchWorkEntryVersionRows(
+  db: SupabaseClient,
+  workEntryId: string,
+): Promise<DbRecord[]> {
+  const { data, error } = await db
+    .from('work_entry_versions')
+    .select('version,action,snapshot,actor_id,reason,created_at')
+    .eq('work_entry_id', workEntryId)
+    .order('version', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  return (data ?? []).map((row) => asRecord(row));
+}
+
+export async function getWorkEntryDetail(
+  db: SupabaseClient,
+  id: string,
+): Promise<WorkEntryDetail> {
+  const row = await fetchWorkEntryRow(db, id);
+
+  if (!row || row.status === 'DRAFT') {
+    throw AppError.notFound('Work entry');
+  }
+
+  const versionRows = await fetchWorkEntryVersionRows(db, id);
+
+  const verifiedById =
+    typeof row.verified_by === 'string'
+      ? row.verified_by
+      : null;
+
+  const versionActorIds = versionRows
+    .map((version) => version.actor_id)
+    .filter(
+      (actorId): actorId is string =>
+        typeof actorId === 'string',
+    );
+
+  const actorIds = [
+    ...(verifiedById ? [verifiedById] : []),
+    ...versionActorIds,
+  ];
+
+  // Resolve all actor names in one query.
+  const actorNames = await getEmployeeNames(db, actorIds);
+
+  const listItem = mapWorkEntryRow(row);
+
+  let verifiedBy: ActorRef | null = null;
+
+  if (verifiedById) {
+    const name = actorNames.get(verifiedById);
+
+    if (name) {
+      verifiedBy = {
+        id: verifiedById,
+        name,
+      };
+    }
+  }
+
+  return {
+    ...listItem,
+    verifiedBy,
+    versions: versionRows.map((version) =>
+      mapWorkEntryVersion(version, actorNames),
+    ),
+  };
 }
 
 const VERIFICATION_SELECT =

@@ -252,20 +252,6 @@ function incomeOfficial(status: string | undefined): {
   };
 }
 
-const EXPENSE_STATUS_NOTE = (
-  status: string | undefined,
-): string[] =>
-  status && status !== 'VERIFIED'
-    ? [`Not official: showing ${status} records.`]
-    : [];
-
-const INCOME_STATUS_NOTE = (
-  status: string | undefined,
-): string[] =>
-  status === 'CANCELLED'
-    ? ['Not official: showing CANCELLED records.']
-    : [];
-
 function siteSubject(
   site: {
     name: string;

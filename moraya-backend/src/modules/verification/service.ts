@@ -3,9 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext } from '../../types/env';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
-import { getWorkEntry } from '../work/service';
 import {
   getReviewEntryById,
+  getWorkEntryDetail,
   listPendingVerificationRows,
   transitionWorkEntry,
   type VerificationQueueResult,
@@ -144,7 +144,7 @@ async function performTransition(
     reason,
   });
 
-  return getWorkEntry(db, workEntryId);
+  return getWorkEntryDetail(db, workEntryId);
 }
 
 export async function approveWorkEntry(

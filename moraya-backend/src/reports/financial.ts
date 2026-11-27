@@ -170,6 +170,7 @@ function escapeLike(value: string): string {
   return value.replace(/[%_]/g, '\\$&');
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 function applySiteFilters(
   query: any,
   filters: ReportContext['filters'],
@@ -189,6 +190,7 @@ function applySiteFilters(
 
   return configured;
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 async function fetchIncomeRows(
   db: SupabaseClient,

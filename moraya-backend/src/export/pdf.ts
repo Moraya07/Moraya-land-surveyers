@@ -61,9 +61,7 @@ interface PdfPageState {
 
 const BLACK = rgb(0, 0, 0);
 const DARK_GREY = rgb(0.25, 0.25, 0.25);
-const MID_GREY = rgb(0.55, 0.55, 0.55);
 const LIGHT_GREY = rgb(0.93, 0.93, 0.93);
-const WHITE = rgb(1, 1, 1);
 const LINE_GREY = rgb(0.72, 0.72, 0.72);
 const MARGIN = 36;
 

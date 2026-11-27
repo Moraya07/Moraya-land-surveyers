@@ -1,0 +1,42 @@
+import { cors as honoCors } from 'hono/cors';
+import type { MiddlewareHandler } from 'hono';
+import type { AppEnv } from '../types/env';
+
+export const cors: MiddlewareHandler<AppEnv> = async (
+  c,
+  next,
+) => {
+  const allowedOrigins = c.env.ALLOWED_ORIGINS
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+
+  const middleware = honoCors({
+    origin: (origin) =>
+      allowedOrigins.includes(origin)
+        ? origin
+        : undefined,
+
+    allowMethods: [
+      'GET',
+      'POST',
+      'PUT',
+      'PATCH',
+      'OPTIONS',
+    ],
+
+    allowHeaders: [
+      'Authorization',
+      'Content-Type',
+    ],
+
+    exposeHeaders: [
+      'X-Request-Id',
+      'Content-Disposition',
+    ],
+
+    maxAge: 86400,
+  });
+
+  await middleware(c, next);
+};

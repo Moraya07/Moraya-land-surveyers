@@ -1,0 +1,45 @@
+
+import type { Hono } from 'hono';
+import type { AppEnv } from './types/env';
+
+import { ok } from './lib/response';
+import { requireAuth } from './middleware/auth';
+
+import { authRoutes } from './modules/auth/routes';
+import { meRoutes } from './modules/auth/meRoutes';
+import { employeesRoutes } from './modules/employees/routes';
+import { usersRoutes } from './modules/users/routes';
+import { sitesRoutes } from './modules/sites/routes';
+import { workRoutes } from './modules/work/routes';
+import { verificationRoutes } from './modules/verification/routes';
+import { workActionsRoutes } from './modules/verification/actionsRoutes';
+import { expensesRoutes } from './modules/expenses/routes';
+import { incomeRoutes } from './modules/income/routes';
+import { salaryRoutes } from './modules/salary/routes';
+import { invoicesRoutes } from './modules/invoices/routes';
+import { workerRoutes } from './modules/worker/routes';
+
+export function registerRoutes(app: Hono<AppEnv>): void {
+  app.get('/api/health', (c) =>
+    ok(c, {
+      status: 'ok',
+      time: new Date().toISOString(),
+    }),
+  );
+
+  app.route('/api/auth', authRoutes);
+  app.use('/api/*', requireAuth);
+
+  app.route('/api/me', meRoutes);
+  app.route('/api/employees', employeesRoutes);
+  app.route('/api', usersRoutes);
+  app.route('/api/sites', sitesRoutes);
+  app.route('/api/work-entries', workRoutes);
+  app.route('/api/verification', verificationRoutes);
+  app.route('/api/work-entries', workActionsRoutes);
+  app.route('/api/expenses', expensesRoutes);
+  app.route('/api/income', incomeRoutes);
+  app.route('/api/salary', salaryRoutes);
+  app.route('/api/invoices', invoicesRoutes);
+  app.route('/api/worker', workerRoutes);
+}

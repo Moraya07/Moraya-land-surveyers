@@ -1,5 +1,21 @@
-# Copy to .dev.vars (gitignored) and fill in. Never commit real values.
-SUPABASE_ANON_KEY=your-anon-key
+# Supabase project URL
+SUPABASE_URL=https://your-project.supabase.co
+
+# Supabase service role key
+# Keep this secret. Never expose it to the browser.
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-# Only if your Supabase project still signs JWTs with the legacy HS256 secret. Leave unset for JWKS.
-# SUPABASE_JWT_SECRET=your-legacy-jwt-secret
+
+# Supabase anon/public key
+SUPABASE_ANON_KEY=your-anon-key
+
+# Base64-encoded 32-byte AES encryption key
+AADHAAR_ENC_KEY=replace-with-base64-32-byte-key
+
+# Base64-encoded 32-byte HMAC key
+AADHAAR_HASH_KEY=replace-with-base64-32-byte-key
+
+# Comma-separated allowed frontend origins
+ALLOWED_ORIGINS=http://localhost:3000
+
+# Generate keys with:
+# openssl rand -base64 32

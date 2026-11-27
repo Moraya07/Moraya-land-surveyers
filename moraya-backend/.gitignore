@@ -1,6 +1,10 @@
-node_modules
+node_modules/
+dist/
+.wrangler/
 .dev.vars
 .env
 .env.*
-.wrangler
-dist
+!.dev.vars.example
+coverage/
+.DS_Store
+*.log

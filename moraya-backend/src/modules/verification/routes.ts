@@ -1,0 +1,67 @@
+
+import { Hono } from 'hono';
+import type { AppEnv } from '../../types/env';
+
+import { ok, list } from '../../lib/response';
+import { parseQuery, parseBody } from '../../lib/validate';
+import { buildPageMeta } from '../../lib/pagination';
+import { requirePermission } from '../../middleware/rbac';
+
+import {
+  bulkApproveSchema,
+  verificationQueueQuerySchema,
+} from './schemas';
+
+import {
+  bulkApproveWorkEntries,
+  getVerificationQueue,
+} from './service';
+
+export const verificationRoutes = new Hono<AppEnv>();
+
+verificationRoutes.get(
+  '/queue',
+  requirePermission('verification'),
+  async (c) => {
+    const query = parseQuery(
+      c,
+      verificationQueueQuerySchema,
+    );
+
+    const result = await getVerificationQueue(
+      c.var.db,
+      c.var.auth,
+      {
+        ...query,
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? 25,
+      },
+    );
+
+    return list(
+      c,
+      result.rows,
+      buildPageMeta(
+        result.total,
+        query.page ?? 1,
+        query.pageSize ?? 25,
+      ),
+    );
+  },
+);
+
+verificationRoutes.post(
+  '/bulk-approve',
+  requirePermission('verification'),
+  async (c) => {
+    const body = await parseBody(c, bulkApproveSchema);
+
+    const result = await bulkApproveWorkEntries(
+      c.var.db,
+      c.var.auth,
+      body.ids,
+    );
+
+    return ok(c, result);
+  },
+);

@@ -1,52 +1,104 @@
-import type { Context } from 'hono';
-
-export type ErrorCode =
-  | 'VALIDATION_ERROR'
-  | 'INVALID_CREDENTIALS'
-  | 'UNAUTHENTICATED'
-  | 'ACCOUNT_INACTIVE'
-  | 'ACCOUNT_REVOKED'
-  | 'FORBIDDEN'
-  | 'RATE_LIMITED'
-  | 'NOT_FOUND'
-  | 'INTERNAL_ERROR';
-
-type ErrStatus = 400 | 401 | 403 | 404 | 429 | 500;
-
-// Fixed, generic messages. Upstream/internal details never reach the client.
-const MESSAGES: Record<ErrorCode, string> = {
-  VALIDATION_ERROR: 'The request is invalid.',
-  INVALID_CREDENTIALS: 'Incorrect email or password.',
-  UNAUTHENTICATED: 'Authentication required.',
-  ACCOUNT_INACTIVE: 'This account is inactive.',
-  ACCOUNT_REVOKED: 'Access to this account has been revoked.',
-  FORBIDDEN: 'You do not have permission to do this.',
-  RATE_LIMITED: 'Too many attempts. Try again later.',
-  NOT_FOUND: 'Not found.',
-  INTERNAL_ERROR: 'Something went wrong.',
-};
-
 export class AppError extends Error {
   constructor(
-    readonly status: ErrStatus,
-    readonly code: ErrorCode,
-    readonly retryAfterSeconds?: number,
+    public code: string,
+    public status: number,
+    message: string,
+    public fieldErrors?: Record<string, string[]>,
   ) {
-    super(code);
+    super(message);
     this.name = 'AppError';
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+
+  static validation(
+    fieldErrors: Record<string, string[]>,
+    message = 'Please check the submitted fields.',
+  ): AppError {
+    return new AppError('VALIDATION_ERROR', 422, message, fieldErrors);
+  }
+
+  static unauthenticated(message = 'Please sign in to continue.'): AppError {
+    return new AppError('UNAUTHENTICATED', 401, message);
+  }
+
+  static forbidden(
+    message = 'You do not have access to this feature.',
+    code = 'FORBIDDEN',
+  ): AppError {
+    return new AppError(code, 403, message);
+  }
+
+  static notFound(entityLabel: string): AppError {
+    return new AppError('NOT_FOUND', 404, `${entityLabel} was not found.`);
+  }
+
+  static conflict(message: string, code = 'CONFLICT'): AppError {
+    return new AppError(code, 409, message);
+  }
+
+  static badRequest(message: string): AppError {
+    return new AppError('BAD_REQUEST', 400, message);
+  }
+
+  static tooLarge(
+    message = 'The request payload is too large.',
+    code = 'PAYLOAD_TOO_LARGE',
+  ): AppError {
+    return new AppError(code, 413, message);
+  }
+
+  static internal(): AppError {
+    return new AppError(
+      'INTERNAL_ERROR',
+      500,
+      'Something went wrong. Please try again.',
+    );
   }
 }
 
-export function jsonError(c: Context, err: AppError) {
-  if (err.retryAfterSeconds !== undefined) c.header('Retry-After', String(err.retryAfterSeconds));
-  return c.json(
-    {
-      error: {
-        code: err.code,
-        message: MESSAGES[err.code],
-        ...(err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
-      },
-    },
-    err.status,
-  );
+const RPC_ERROR_MAP: Record<string, { status: number; code: string }> = {
+  INVALID_STATE: { status: 409, code: 'INVALID_STATE' },
+  NOT_FOUND: { status: 404, code: 'NOT_FOUND' },
+  LOCKED: { status: 409, code: 'LOCKED' },
+  VALIDATION_ERROR: { status: 422, code: 'VALIDATION_ERROR' },
+  DUPLICATE: { status: 409, code: 'DUPLICATE' },
+};
+
+export function fromSupabaseError(
+  err: { message: string; code?: string },
+): AppError {
+  const rpcMatch = /^([A-Z_]+):\s*(.*)$/.exec(err.message);
+
+  if (rpcMatch) {
+    const mapped = RPC_ERROR_MAP[rpcMatch[1] ?? ''];
+
+    if (mapped) {
+      const message = rpcMatch[2]?.trim();
+
+      return new AppError(
+        mapped.code,
+        mapped.status,
+        message || 'The requested operation could not be completed.',
+      );
+    }
+  }
+
+  if (err.code === '23505') {
+    return AppError.conflict(
+      'This record already exists.',
+      'DUPLICATE',
+    );
+  }
+
+  if (err.code === '23503') {
+    return AppError.conflict(
+      'This record is linked to other data.',
+    );
+  }
+
+  if (err.code === 'PGRST116') {
+    return AppError.notFound('Record');
+  }
+
+  return AppError.internal();
 }

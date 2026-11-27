@@ -3,12 +3,18 @@
 Built from the backend code (`moraya-backend/src`) and `docs/DB_USAGE.md`. Tested on Postgres 16:
 all files run cleanly in order, and the functions were exercised end to end.
 
+## If an older Moraya schema is already in your Supabase project
+Run `00_reset_public_schema.sql` FIRST. It deletes every table, view, function and type in the
+`public` schema (and all data in them) but keeps your Auth users. It refuses to run until you
+change `'NO'` to `'YES'` inside the file. Skip it on a brand-new empty project.
+
 ## How to run
 Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in this order**
 (or run `moraya_full_schema.sql` once, which is files 01-13 joined together):
 
 | # | File | What it does |
 |---|------|--------------|
+| 00 | 00_reset_public_schema.sql | Only if an old schema exists: wipes `public` (needs YES switch) |
 | 01 | 01_helpers.sql | updated_at trigger, audit-immutability trigger function |
 | 02 | 02_employees.sql | employees, employee_permissions (only one Main Admin allowed) |
 | 03 | 03_sites.sql | sites |

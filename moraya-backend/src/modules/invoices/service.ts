@@ -25,7 +25,7 @@ import {
   insertInvoiceVisitDates,
   issueInvoice,
   listInvoiceRows,
-  updateInvoiceDraft,
+  updateInvoiceDraftAtomic,
   type InvoiceDto,
   type InvoiceItem,
   type InvoiceListResult,
@@ -269,28 +269,13 @@ export async function updateInvoice(
         amountInWords: existing.amountInWords,
       };
 
-  if (
+  const replaceChildren =
     input.items !== undefined ||
-    input.visitDates !== undefined
-  ) {
-    await deleteInvoiceChildren(db, id);
+    input.visitDates !== undefined;
 
-    await insertInvoiceItems(
-      db,
-      id,
-      input.items !== undefined ? totals.items : existing.items,
-    );
-
-    await insertInvoiceVisitDates(
-      db,
-      id,
-      input.visitDates !== undefined
-        ? input.visitDates
-        : existing.visitDates,
-    );
-  }
-
-  const updated = await updateInvoiceDraft(db, id, {
+  // One transaction: guarded header update + child replacement.
+  // If the invoice stopped being a DRAFT, nothing is modified.
+  const updated = await updateInvoiceDraftAtomic(db, id, {
     siteId,
     clientName,
     invoiceDate,
@@ -299,6 +284,16 @@ export async function updateInvoice(
     totalPaise: totals.totalPaise,
     amountInWords: totals.amountInWords,
     remarks,
+    items: replaceChildren
+      ? input.items !== undefined
+        ? totals.items
+        : existing.items
+      : null,
+    visitDates: replaceChildren
+      ? input.visitDates !== undefined
+        ? input.visitDates
+        : existing.visitDates
+      : null,
   });
 
   if (!updated) {

@@ -18,6 +18,11 @@ import { incomeRoutes } from './modules/income/routes';
 import { salaryRoutes } from './modules/salary/routes';
 import { invoicesRoutes } from './modules/invoices/routes';
 import { workerRoutes } from './modules/worker/routes';
+import { dashboardRoutes } from './modules/dashboard/routes';
+import { settingsRoutes } from './modules/settings/routes';
+import { auditRoutes } from './modules/audit/routes';
+import { reportsRoutes } from './reports/routes';
+import { exportRoutes } from './export/routes';
 
 export function registerRoutes(app: Hono<AppEnv>): void {
   app.get('/api/health', (c) =>
@@ -42,4 +47,13 @@ export function registerRoutes(app: Hono<AppEnv>): void {
   app.route('/api/salary', salaryRoutes);
   app.route('/api/invoices', invoicesRoutes);
   app.route('/api/worker', workerRoutes);
+
+  // Previously defined but never mounted.
+  // dashboardRoutes: /api/admin/dashboard, /api/worker/dashboard
+  app.route('/api', dashboardRoutes);
+  app.route('/api/settings', settingsRoutes);
+  app.route('/api/audit-logs', auditRoutes);
+  app.route('/api/reports', reportsRoutes);
+  // exportRoutes: /api/reports/:reportKey/export, /api/invoices/:id/export
+  app.route('/api', exportRoutes);
 }

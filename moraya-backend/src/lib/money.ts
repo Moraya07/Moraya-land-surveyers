@@ -130,7 +130,8 @@ export function mulQtyRate(
     });
   }
 
-  const hundredths = Math.round(quantity * 100);
+  // toPrecision(12) strips binary float noise (e.g. 1.005 * 100 = 100.49999999999999)
+  const hundredths = Math.round(Number((quantity * 100).toPrecision(12)));
 
   if (!Number.isSafeInteger(hundredths)) {
     throw AppError.validation({

@@ -4,7 +4,7 @@ import { AppError } from './lib/errors';
 
 import { requestId } from './middleware/requestId';
 import type { AppEnv } from './types/env';
-import { cors } from 'hono/cors';
+import { cors } from './middleware/cors';
 import { onError, notFoundHandler } from './middleware/errorHandler';
 import { registerRoutes } from './routes';
 

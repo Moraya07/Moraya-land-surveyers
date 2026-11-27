@@ -1,6 +1,7 @@
 
 import { Hono } from 'hono';
 import type { AppEnv } from '../../types/env';
+import { requireRole } from '../../middleware/rbac';
 import { ok, created, list } from '../../lib/response';
 import { parseBody, parseQuery, parseParam } from '../../lib/validate';
 import {
@@ -30,6 +31,9 @@ import {
 } from './service';
 
 export const workerRoutes = new Hono<AppEnv>();
+
+// Worker self-service endpoints are for WORKER accounts only.
+workerRoutes.use('*', requireRole('WORKER'));
 
 workerRoutes.get('/work', async (c) => {
   const query = parseQuery(c, workerWorkListSchema);

@@ -625,3 +625,57 @@ export async function getSettingsValues(
 
   return values;
 }
+
+/**
+ * Atomically updates a DRAFT invoice and (optionally) replaces its items and
+ * visit dates in ONE database transaction (SQL function update_invoice_draft).
+ *
+ * Returns false when the invoice is not a DRAFT any more (nothing is changed).
+ * items / visitDates = null means "leave existing children untouched".
+ */
+export async function updateInvoiceDraftAtomic(
+  db: SupabaseClient,
+  id: string,
+  input: {
+    siteId: string;
+    clientName: string;
+    invoiceDate: string;
+    periodFrom: string | null;
+    periodTo: string | null;
+    totalPaise: number;
+    amountInWords: string;
+    remarks: string | null;
+    items: InvoiceItem[] | null;
+    visitDates: string[] | null;
+  },
+): Promise<boolean> {
+  const { data, error } = await db.rpc('update_invoice_draft', {
+    p_invoice_id: id,
+    p_site_id: input.siteId,
+    p_client_name: input.clientName,
+    p_invoice_date: input.invoiceDate,
+    p_period_from: input.periodFrom,
+    p_period_to: input.periodTo,
+    p_total_paise: input.totalPaise,
+    p_amount_in_words: input.amountInWords,
+    p_remarks: input.remarks,
+    p_items:
+      input.items === null
+        ? null
+        : input.items.map((item) => ({
+            line_no: item.lineNo,
+            description: item.description,
+            quantity: item.quantity,
+            unit: item.unit,
+            rate_paise: item.ratePaise,
+            amount_paise: item.amountPaise,
+          })),
+    p_visit_dates: input.visitDates,
+  });
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  return data === true;
+}

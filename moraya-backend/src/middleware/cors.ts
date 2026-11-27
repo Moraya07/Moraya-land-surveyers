@@ -6,7 +6,7 @@ export const cors: MiddlewareHandler<AppEnv> = async (
   c,
   next,
 ) => {
-  const allowedOrigins = c.env.ALLOWED_ORIGINS
+  const allowedOrigins = (c.env?.ALLOWED_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);

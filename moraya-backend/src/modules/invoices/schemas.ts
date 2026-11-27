@@ -7,7 +7,7 @@ const quantitySchema = z.number()
   .positive()
   .max(99999.99)
   .refine(
-    (value) => Number.isInteger(value * 100),
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
     'Quantity can have at most 2 decimal places.',
   );
 

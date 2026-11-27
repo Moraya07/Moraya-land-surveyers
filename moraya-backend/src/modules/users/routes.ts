@@ -26,7 +26,12 @@ import {
 export const usersRoutes = new Hono<AppEnv>();
 
 // All user-management endpoints require MAIN_ADMIN.
-usersRoutes.use('*', requireAuth, requireRole('MAIN_ADMIN'));
+// IMPORTANT: this router is mounted at '/api'. A wildcard use('*') here would
+// become '/api/*' and run before every route registered after it, locking
+// SUB_ADMIN and WORKER out of the whole API. Scope it to this router's paths.
+for (const path of ['/users', '/users/*', '/permissions', '/permissions/*']) {
+  usersRoutes.use(path, requireAuth, requireRole('MAIN_ADMIN'));
+}
 
 // GET /api/users
 usersRoutes.get('/users', async (c) => {

@@ -1,0 +1,32 @@
+const dictionary = {
+  'salaryDetails.error': 'विनंती पूर्ण करता आली नाही.',
+  'salaryDetails.notFound': 'पगाराची नोंद सापडली नाही.',
+  'salaryDetails.fields.designation': 'पद',
+  'salaryDetails.fields.month': 'महिना',
+  'salaryDetails.fields.amount': 'पगाराची रक्कम',
+  'salaryDetails.fields.paid': 'दिलेली रक्कम',
+  'salaryDetails.fields.pending': 'प्रलंबित रक्कम',
+  'salaryDetails.fields.credited': 'जमा तारीख',
+  'salaryDetails.fields.remarks': 'शेरा',
+  'salaryDetails.fields.cancelReason': 'रद्द करण्याचे कारण',
+  'salaryDetails.edit.action': 'पगार संपादित करा',
+  'salaryDetails.edit.title': 'पगाराची नोंद संपादित करा',
+  'salaryDetails.edit.reason': 'बदलाचे कारण',
+  'salaryDetails.edit.reasonHint': 'रक्कम किंवा स्थिती बदलल्यास ५–३०० अक्षरे आवश्यक.',
+  'salaryDetails.edit.reasonRequired': 'पगाराची रक्कम किंवा स्थिती बदलण्यासाठी ५–३०० अक्षरांचे कारण द्या.',
+  'salaryDetails.edit.validation': 'शून्यापेक्षा जास्त योग्य पगाराची रक्कम भरा.',
+  'salaryDetails.edit.paidValidation': 'दिलेली रक्कम शून्यापेक्षा जास्त आणि पगाराच्या रकमेपेक्षा कमी असावी.',
+  'salaryDetails.edit.creditedValidation': 'भविष्यातील नसलेली जमा तारीख निवडा.',
+  'salaryDetails.edit.noChanges': 'जतन करण्यासाठी कोणतेही बदल नाहीत.',
+  'salaryDetails.cancel.action': 'पगार रद्द करा',
+  'salaryDetails.cancel.title': 'पगाराची नोंद रद्द करा',
+  'salaryDetails.cancel.description': 'ही नोंद रद्द म्हणून चिन्हांकित केली जाईल. कारण द्या (५–३०० अक्षरे).',
+  'salaryDetails.cancel.reason': 'कारण',
+  'salaryDetails.cancel.confirm': 'पगार रद्द करा',
+  'salaryDetails.history.title': 'इतिहास',
+  'salaryDetails.history.empty': 'इतिहास उपलब्ध नाही.',
+  'salaryDetails.history.system': 'प्रणाली',
+  'salaryDetails.history.reason': 'कारण'
+};
+
+export default dictionary;

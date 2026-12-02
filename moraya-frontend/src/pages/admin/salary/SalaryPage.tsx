@@ -1,0 +1,332 @@
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+
+import { api } from '../../../api/client';
+import type { SalaryDto, ListMeta } from '../../../api/types';
+import { useQueryParams } from '../../../lib/useQueryParams';
+import { useDebounced } from '../../../lib/useDebounced';
+import { useT } from '../../../i18n';
+import { formatMonth } from '../../../lib/format';
+
+import { PageHeader } from '../../../components/data/PageHeader';
+import { SummaryStrip } from '../../../components/data/SummaryStrip';
+import { ResponsiveList } from '../../../components/data/ResponsiveList';
+import { Pagination } from '../../../components/data/Pagination';
+import { Money } from '../../../components/data/Money';
+import { DateText } from '../../../components/data/DateText';
+import { StatusBadge } from '../../../components/data/StatusBadge';
+
+import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
+import { Select } from '../../../components/ui/fields/Select';
+import { MonthInput } from '../../../components/ui/fields/DateInput';
+import { TextInput } from '../../../components/ui/fields/TextInput';
+import { Button } from '../../../components/ui/Button';
+
+interface EmployeeLookup {
+  id: string;
+  employeeCode: string;
+  name: string;
+  designation: string;
+}
+
+const defaults = {
+  q: '',
+  employeeId: '',
+  status: '',
+  fromMonth: '',
+  toMonth: '',
+  sort: 'periodMonth:desc',
+  page: '1',
+};
+
+const PAGE_SIZE = 25;
+
+type SalaryMeta = Omit<ListMeta, 'totals'> & {
+  totals?: {
+    amountPaise?: number;
+    paidPaise?: number;
+    pendingPaise?: number;
+  };
+};
+
+export function SalaryPage() {
+  const { t } = useT();
+  const navigate = useNavigate();
+
+  const [params, setParams] = useQueryParams(defaults);
+  const q = useDebounced(params.q, 300);
+
+  const employees = useQuery({
+    queryKey: ['salary', 'employee-lookup'],
+    queryFn: () =>
+      api.get<EmployeeLookup[]>('/employees/lookup'),
+  });
+
+  const result = useQuery({
+    queryKey: ['salary', 'list', params, q],
+    queryFn: () =>
+      api.getList<SalaryDto>('/salary', {
+        employeeId: params.employeeId,
+        status: params.status,
+        fromMonth: params.fromMonth,
+        toMonth: params.toMonth,
+        q,
+        sort: params.sort,
+        page: Number(params.page),
+        pageSize: PAGE_SIZE,
+      }),
+  });
+
+  const rows = result.data?.data ?? [];
+  const meta = result.data?.meta as SalaryMeta | undefined;
+
+  const columns = useMemo(
+    () => [
+      {
+        key: 'employee',
+        header: t('salary.employee'),
+        render: (row: SalaryDto) => (
+          <div>
+            {row.employee.name}
+            <div className="text-xs text-muted">
+              {row.employee.employeeCode}
+            </div>
+          </div>
+        ),
+      },
+      {
+        key: 'month',
+        header: t('salary.month'),
+        render: (row: SalaryDto) =>
+          formatMonth(row.periodMonth),
+      },
+      {
+        key: 'amount',
+        header: t('common.amount'),
+        align: 'right' as const,
+        render: (row: SalaryDto) => (
+          <Money paise={row.amountPaise} />
+        ),
+      },
+      {
+        key: 'paid',
+        header: t('salary.paid'),
+        align: 'right' as const,
+        render: (row: SalaryDto) => (
+          <Money paise={row.paidAmountPaise} />
+        ),
+      },
+      {
+        key: 'pending',
+        header: t('salary.pending'),
+        align: 'right' as const,
+        render: (row: SalaryDto) => (
+          <Money paise={row.pendingPaise} />
+        ),
+      },
+      {
+        key: 'credited',
+        header: t('salary.credited'),
+        render: (row: SalaryDto) => (
+          <DateText value={row.creditedDate} />
+        ),
+      },
+      {
+        key: 'status',
+        header: t('common.status'),
+        render: (row: SalaryDto) => (
+          <StatusBadge
+            kind="salary"
+            status={row.status}
+          />
+        ),
+      },
+    ],
+    [t],
+  );
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={t('salary.title')}
+        actions={
+          <Button
+            onClick={() => navigate('/admin/salary/new')}
+          >
+            {t('salary.add')}
+          </Button>
+        }
+      />
+
+      <SummaryStrip
+        items={[
+          {
+            label: t('salary.total'),
+            value: (
+              <Money
+                paise={meta?.totals?.amountPaise ?? 0}
+              />
+            ),
+          },
+          {
+            label: t('salary.paid'),
+            value: (
+              <Money
+                paise={meta?.totals?.paidPaise ?? 0}
+              />
+            ),
+            tone: 'ok',
+          },
+          {
+            label: t('salary.pending'),
+            value: (
+              <Money
+                paise={meta?.totals?.pendingPaise ?? 0}
+              />
+            ),
+            tone: 'warn',
+          },
+        ]}
+      />
+
+      <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
+        <TextInput
+          value={params.q}
+          onChange={(event) =>
+            setParams({ q: event.target.value })
+          }
+          placeholder={t('common.search')}
+        />
+
+        <SearchSelect<EmployeeLookup>
+          value={params.employeeId || null}
+          onChange={(employeeId) =>
+            setParams({ employeeId: employeeId ?? '' })
+          }
+          items={employees.data ?? []}
+          getId={(employee) => employee.id}
+          getLabel={(employee) => employee.name}
+          getSublabel={(employee) =>
+            employee.employeeCode
+          }
+          placeholder={t('salary.employee')}
+          emptyText={t('salary.noResults')}
+        />
+
+        <Select
+          value={params.status}
+          onChange={(status) => setParams({ status })}
+          placeholder={t('salary.allStatuses')}
+          options={[
+            'PENDING',
+            'PAID',
+            'PARTIALLY_PAID',
+            'CANCELLED',
+          ].map((value) => ({
+            value,
+            label: t(`status.${value}`),
+          }))}
+        />
+
+        <MonthInput
+          value={params.fromMonth}
+          onChange={(fromMonth) =>
+            setParams({ fromMonth })
+          }
+          aria-label={t('common.from')}
+        />
+
+        <MonthInput
+          value={params.toMonth}
+          onChange={(toMonth) =>
+            setParams({ toMonth })
+          }
+          aria-label={t('common.to')}
+        />
+
+        <Select
+          value={params.sort}
+          onChange={(sort) => setParams({ sort })}
+          options={[
+            {
+              value: 'periodMonth:desc',
+              label: t('salary.sortLatest'),
+            },
+            {
+              value: 'periodMonth:asc',
+              label: t('salary.sortOldest'),
+            },
+            {
+              value: 'amountPaise:desc',
+              label: t('salary.sortHighest'),
+            },
+          ]}
+        />
+      </section>
+
+      <ResponsiveList
+        rows={rows}
+        getKey={(row) => row.id}
+        columns={columns}
+        onRowClick={(row) =>
+          navigate(`/admin/salary/${row.id}`)
+        }
+        loading={result.isLoading}
+        error={result.error}
+        onRetry={() => void result.refetch()}
+        empty={{ title: t('salary.empty') }}
+        renderCard={(row) => (
+          <div
+            className={`space-y-2 ${
+              row.status === 'CANCELLED'
+                ? 'opacity-60'
+                : ''
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <strong>{row.employee.name}</strong>
+              <StatusBadge
+                kind="salary"
+                status={row.status}
+              />
+            </div>
+
+            <div className="text-xs text-muted">
+              {row.employee.employeeCode} ·{' '}
+              {formatMonth(row.periodMonth)}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                {t('salary.total')}
+                <Money paise={row.amountPaise} />
+              </div>
+
+              <div>
+                {t('salary.paid')}
+                <Money paise={row.paidAmountPaise} />
+              </div>
+
+              <div>
+                {t('salary.pending')}
+                <Money paise={row.pendingPaise} />
+              </div>
+            </div>
+
+            <DateText value={row.creditedDate} />
+          </div>
+        )}
+      />
+
+      <Pagination
+        page={Number(params.page)}
+        pageSize={PAGE_SIZE}
+        total={meta?.total ?? 0}
+        onChange={(page) =>
+          setParams({ page: String(page) })
+        }
+      />
+    </div>
+  );
+}

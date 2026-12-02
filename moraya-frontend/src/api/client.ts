@@ -279,7 +279,7 @@ async function requestPayload(
     }
   };
 
-  let response = await perform();
+  const response = await perform();
 
   if (
     response.status === 401 &&

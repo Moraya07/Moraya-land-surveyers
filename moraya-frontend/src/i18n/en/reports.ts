@@ -1,0 +1,28 @@
+const messages = {
+  'reports.title': 'Reports',
+  'reports.groups.work': 'Work',
+  'reports.groups.expense': 'Expenses',
+  'reports.groups.income': 'Income',
+  'reports.groups.salary': 'Salary',
+  'reports.groups.financial': 'Financial',
+  'reports.needs.employee': 'employee',
+  'reports.needs.site': 'site',
+  'reports.needsLabel': 'Needs',
+  'reports.empty': 'No reports are available for your account.',
+  'reports.desc.overall-work-site': 'Visits and expenses for every site',
+  'reports.desc.personal-employee-work': 'Everything one employee worked on',
+  'reports.desc.overall-employee-work': 'Work count for every employee',
+  'reports.desc.site-invoice': 'All work done at one site',
+  'reports.desc.overall-site-expense': 'Expenses for every site',
+  'reports.desc.individual-site-expense': 'Expense list for one site',
+  'reports.desc.employee-expense': 'Expense list for one employee',
+  'reports.desc.overall-site-income': 'Income for every site',
+  'reports.desc.individual-site-income': 'Income list for one site',
+  'reports.desc.individual-employee-salary': 'Salary of one employee',
+  'reports.desc.overall-salary': 'Salary for every employee',
+  'reports.desc.employee-salary-expense-summary': 'Salary and expenses of one employee by month',
+  'reports.desc.site-net-balance': 'Income minus expenses for each site',
+  'reports.desc.overall-financial-summary': 'Income, expenses and salary together',
+};
+
+export default messages;

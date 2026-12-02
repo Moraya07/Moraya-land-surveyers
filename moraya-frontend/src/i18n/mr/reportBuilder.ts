@@ -1,0 +1,28 @@
+const messages = {
+  'reportBuilder.subtitle': 'या अहवालासाठी कालावधी आणि फिल्टर निवडा.',
+  'reportBuilder.notFound': 'हा अहवाल तुमच्या खात्यासाठी उपलब्ध नाही.',
+  'reportBuilder.backToReports': 'अहवालांकडे परत जा',
+  'reportBuilder.period': 'कालावधी',
+  'reportBuilder.from': 'पासून',
+  'reportBuilder.to': 'पर्यंत',
+  'reportBuilder.filtersTitle': 'फिल्टर',
+  'reportBuilder.filters.employee': 'कर्मचारी',
+  'reportBuilder.filters.site': 'साइट',
+  'reportBuilder.filters.client': 'ग्राहक',
+  'reportBuilder.filters.designation': 'पद',
+  'reportBuilder.filters.status': 'स्थिती',
+  'reportBuilder.required': 'आवश्यक',
+  'reportBuilder.selectEmployee': 'कर्मचारी शोधा',
+  'reportBuilder.noEmployees': 'कर्मचारी आढळले नाहीत.',
+  'reportBuilder.selectSite': 'साइट शोधा',
+  'reportBuilder.noSites': 'साइट आढळल्या नाहीत.',
+  'reportBuilder.allClients': 'सर्व ग्राहक',
+  'reportBuilder.allDesignations': 'सर्व पदे',
+  'reportBuilder.officialDefault': 'अधिकृत (पडताळलेले)',
+  'reportBuilder.note': 'अधिकृत अहवालांमध्ये फक्त पडताळलेल्या नोंदी मोजल्या जातात.',
+  'reportBuilder.generate': 'अहवाल तयार करा',
+  'reportBuilder.customRange': 'योग्य दिनांक कालावधी निवडा. सुरुवातीची तारीख शेवटच्या तारखेपूर्वी किंवा त्याच दिवशी असावी.',
+  'reportBuilder.requiredMessage': 'अहवाल तयार करण्यापूर्वी सर्व आवश्यक फिल्टर भरा.',
+};
+
+export default messages;

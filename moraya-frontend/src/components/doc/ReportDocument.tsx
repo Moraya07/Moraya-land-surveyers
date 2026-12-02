@@ -1,0 +1,168 @@
+import type { Company, ReportColumn, ReportResult } from '../../api/types';
+import { useT } from '../../i18n';
+import { formatDate, formatDateTime, formatInr } from '../../lib/format';
+import { Letterhead } from './Letterhead';
+
+interface ReportDocumentProps {
+  result: ReportResult;
+  company: Company | null;
+}
+
+function humanise(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\w/, (letter) => letter.toUpperCase());
+}
+
+function displayDate(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : value;
+}
+
+export function ReportDocument({ result, company }: ReportDocumentProps) {
+  const { t } = useT();
+  const reportTitle = t(`doc.report.${result.reportKey}`);
+  const title = reportTitle === `doc.report.${result.reportKey}` ? result.title : reportTitle;
+  const statusValue = (value: string) => {
+    const translated = t(`status.${value}`);
+    return translated === `status.${value}` ? value : translated;
+  };
+  const columnLabel = (column: ReportColumn) => {
+    const translated = t(`doc.col.${column.key}`);
+    return translated === `doc.col.${column.key}` ? column.label : translated;
+  };
+  const summaryLabel = (key: string) => {
+    const translated = t(`doc.sum.${key}`);
+    return translated === `doc.sum.${key}` ? humanise(key) : translated;
+  };
+  const formatCell = (column: ReportColumn, value: string | number | null) => {
+    if (value === null || value === undefined || value === '') return '—';
+    if (column.type === 'money') return `₹${formatInr(Number(value))}`;
+    if (column.type === 'number') return Number(value).toLocaleString('en-IN');
+    if (column.type === 'date' && typeof value === 'string') return displayDate(value);
+    if (column.type === 'status') return statusValue(String(value));
+    return String(value);
+  };
+  const summaryEntries = Object.entries(result.totals).filter(
+    ([key]) => !result.columns.some((column) => column.key === key),
+  );
+  const renderSummaryValue = (key: string, value: number) =>
+    key.endsWith('Paise') ? `₹${formatInr(value)}` : value.toLocaleString('en-IN');
+  const subjectEntries: Array<[string, string]> = result.subject
+    ? ([
+        ['employeeName', result.subject.employeeName],
+        ['employeeCode', result.subject.employeeCode],
+        ['designation', result.subject.designation],
+        ['siteName', result.subject.siteName],
+        ['siteLocation', result.subject.siteLocation],
+        ['clientName', result.subject.clientName],
+      ] as Array<[string, string | undefined]>).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim().length > 0,
+      )
+    : [];
+  const filters = Object.entries(result.filters).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim().length > 0,
+  );
+
+  return (
+    <>
+      <Letterhead company={company} />
+      <header className="doc-report-heading">
+        <h1>{title}</h1>
+        <span className="doc-status-tag">{result.official ? t('doc.invoice.official') : t('doc.invoice.notOfficial')}</span>
+      </header>
+      <div className="doc-report-subline">
+        <span>{result.period.label}</span>
+        <span>{t('doc.invoice.generated')} {formatDateTime(result.generatedAt)}</span>
+      </div>
+
+      {subjectEntries.length > 0 && (
+        <section className="doc-report-subject keep-together">
+          {subjectEntries.map(([key, value]) => (
+            <div key={key}>
+              <span className="doc-field-label">{t(`doc.subject.${key}`) === `doc.subject.${key}` ? humanise(key) : t(`doc.subject.${key}`)}</span>
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {filters.length > 0 && (
+        <p className="doc-report-filters">
+          <strong>{t('doc.invoice.filters')}:</strong>{' '}
+          {filters.map(([key, value]) => `${humanise(key)}: ${value}`).join(' · ')}
+        </p>
+      )}
+
+      <table className="doc-table doc-report-table">
+        <thead>
+          <tr>
+            {result.columns.map((column) => (
+              <th key={column.key} className={column.align === 'right' ? 'doc-number' : column.align === 'center' ? 'doc-center' : ''}>
+                {columnLabel(column)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {result.rows.length === 0 ? (
+            <tr><td colSpan={Math.max(result.columns.length, 1)} className="doc-empty-row">{t('doc.noRecords')}</td></tr>
+          ) : (
+            result.rows.map((row, rowIndex) => (
+              <tr key={`row-${rowIndex}`}>
+                {result.columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={column.align === 'right' || column.type === 'money' || column.type === 'number' ? 'doc-number' : column.align === 'center' ? 'doc-center' : 'doc-wrap'}
+                  >
+                    {formatCell(column, row[column.key] ?? null)}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
+          {result.rows.length > 0 && result.columns.some((column) => Object.prototype.hasOwnProperty.call(result.totals, column.key)) && (
+            <tr className="doc-total-row">
+              {result.columns.map((column, index) => {
+                const value = result.totals[column.key];
+                return (
+                  <td key={column.key} className={column.align === 'right' || column.type === 'money' || column.type === 'number' ? 'doc-number' : ''}>
+                    {value === undefined ? (index === 0 ? t('doc.invoice.total') : '') : formatCell(column, value)}
+                  </td>
+                );
+              })}
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+      {summaryEntries.length > 0 && (
+        <section className="doc-report-summary keep-together">
+          <h2>{t('doc.invoice.summary')}</h2>
+          {summaryEntries.map(([key, value]) => (
+            <div key={key}><span>{summaryLabel(key)}</span><strong>{renderSummaryValue(key, value)}</strong></div>
+          ))}
+        </section>
+      )}
+
+      {result.pending && Object.keys(result.pending).length > 0 && (
+        <section className="doc-report-summary doc-pending-summary keep-together">
+          <h2>{t('doc.invoice.pending')} ({t('doc.pendingNotIncluded')})</h2>
+          {Object.entries(result.pending).map(([key, value]) => (
+            <div key={key}><span>{summaryLabel(key)}</span><strong>{renderSummaryValue(key, value)}</strong></div>
+          ))}
+        </section>
+      )}
+
+      {result.notes.length > 0 && (
+        <ul className="doc-notes">
+          {result.notes.map((note, index) => <li key={`note-${index}`}>{note}</li>)}
+        </ul>
+      )}
+
+      <footer className="doc-footer">{t('doc.invoice.generated')} {formatDateTime(result.generatedAt)}</footer>
+    </>
+  );
+}

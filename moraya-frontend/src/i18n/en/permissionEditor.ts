@@ -1,0 +1,23 @@
+const messages = {
+  'permissionEditor.title': 'Edit permissions',
+  'permissionEditor.permissions': 'Permissions',
+  'permissionEditor.groups.people': 'People',
+  'permissionEditor.groups.work': 'Work',
+  'permissionEditor.groups.money': 'Money',
+  'permissionEditor.groups.reports': 'Reports',
+  'permissionEditor.reason': 'Reason for change',
+  'permissionEditor.reasonPlaceholder': 'Explain why these permissions are changing',
+  'permissionEditor.reasonHint': 'Enter 5 to 300 characters.',
+  'permissionEditor.reasonValidation': 'Reason must be between 5 and 300 characters.',
+  'permissionEditor.adding': 'Adding',
+  'permissionEditor.removing': 'Removing',
+  'permissionEditor.none': 'None',
+  'permissionEditor.changeSummary': 'Change summary',
+  'permissionEditor.selectAtLeastOne': 'Select at least one permission.',
+  'permissionEditor.notSubAdmin': 'Permissions can only be edited for a Sub-Admin.',
+  'permissionEditor.catalogFallback': 'Permission details are not available.',
+  'permissionEditor.confirm.title': 'Confirm permission changes',
+  'permissionEditor.confirm.message': 'Change permissions for {name}?',
+  'permissionEditor.saved': 'Permissions updated.',
+};
+export default messages;

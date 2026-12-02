@@ -1,0 +1,28 @@
+const messages = {
+  'reportBuilder.subtitle': 'Choose a period and the filters for this report.',
+  'reportBuilder.notFound': 'This report is not available for your account.',
+  'reportBuilder.backToReports': 'Back to reports',
+  'reportBuilder.period': 'Period',
+  'reportBuilder.from': 'From',
+  'reportBuilder.to': 'To',
+  'reportBuilder.filtersTitle': 'Filters',
+  'reportBuilder.filters.employee': 'Employee',
+  'reportBuilder.filters.site': 'Site',
+  'reportBuilder.filters.client': 'Client',
+  'reportBuilder.filters.designation': 'Designation',
+  'reportBuilder.filters.status': 'Status',
+  'reportBuilder.required': 'Required',
+  'reportBuilder.selectEmployee': 'Search employee',
+  'reportBuilder.noEmployees': 'No employees found.',
+  'reportBuilder.selectSite': 'Search site',
+  'reportBuilder.noSites': 'No sites found.',
+  'reportBuilder.allClients': 'All clients',
+  'reportBuilder.allDesignations': 'All designations',
+  'reportBuilder.officialDefault': 'Official (verified)',
+  'reportBuilder.note': 'Official reports only count verified records.',
+  'reportBuilder.generate': 'Generate report',
+  'reportBuilder.customRange': 'Choose a valid date range. From must be on or before To.',
+  'reportBuilder.requiredMessage': 'Complete all required filters before generating the report.',
+};
+
+export default messages;

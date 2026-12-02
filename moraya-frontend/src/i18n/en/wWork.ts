@@ -1,0 +1,16 @@
+export default {
+  "wWork.title": "My work",
+  "wWork.chips.all": "All",
+  "wWork.chips.pending": "Pending",
+  "wWork.chips.changes": "Changes requested",
+  "wWork.chips.verified": "Verified",
+  "wWork.chips.rejected": "Rejected",
+  "wWork.chips.drafts": "Drafts",
+  "wWork.chips.cancelled": "Cancelled",
+  "wWork.moreFilters": "More filters",
+  "wWork.asSurveyor": "You were surveyor",
+  "wWork.asAssistant": "You were assistant",
+  "wWork.empty": "No work entries here yet.",
+  "wWork.add": "Add work entry",
+  "wWork.entrySearch": "Entry number",
+};

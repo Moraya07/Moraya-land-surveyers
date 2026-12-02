@@ -1,0 +1,20 @@
+
+export default {
+  'login.title': 'साइन इन करा',
+  'login.subtitle': 'तुमच्या Moraya कर्मचारी खात्यात साइन इन करा.',
+  'login.email': 'ईमेल',
+  'login.emailPlaceholder': 'you@example.com',
+  'login.password': 'पासवर्ड',
+  'login.passwordPlaceholder': 'तुमचा पासवर्ड टाका',
+  'login.signIn': 'साइन इन करा',
+  'login.forgot': 'पासवर्ड विसरलात?',
+  'login.forgotTitle': 'पासवर्ड बदला',
+  'login.forgotSubtitle': 'तुमच्या खात्याचा ईमेल टाका. तो नोंदणीकृत असल्यास रीसेट लिंक पाठवली जाईल.',
+  'login.sendLink': 'रीसेट लिंक पाठवा',
+  'login.backToSignIn': 'साइन इनकडे परत जा',
+  'login.sent': 'हा ईमेल नोंदणीकृत असल्यास पासवर्ड रीसेट लिंक पाठवली आहे.',
+  'login.noAccount': 'खाती तुमचे प्रशासक तयार करतात.',
+  'login.incorrect': 'ईमेल किंवा पासवर्ड चुकीचा आहे.',
+  'login.inactive': 'हे खाते सक्रिय नाही. कृपया तुमच्या प्रशासकाशी संपर्क साधा.',
+  'login.sendAgainIn': '{seconds} सेकंदांनी पुन्हा प्रयत्न करा',
+};

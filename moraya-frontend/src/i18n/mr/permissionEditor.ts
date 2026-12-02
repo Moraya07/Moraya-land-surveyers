@@ -1,0 +1,23 @@
+const messages = {
+  'permissionEditor.title': 'परवानग्या संपादित करा',
+  'permissionEditor.permissions': 'परवानग्या',
+  'permissionEditor.groups.people': 'लोक',
+  'permissionEditor.groups.work': 'काम',
+  'permissionEditor.groups.money': 'आर्थिक',
+  'permissionEditor.groups.reports': 'अहवाल',
+  'permissionEditor.reason': 'बदलाचे कारण',
+  'permissionEditor.reasonPlaceholder': 'या परवानग्या का बदलत आहेत ते स्पष्ट करा',
+  'permissionEditor.reasonHint': '5 ते 300 अक्षरे लिहा.',
+  'permissionEditor.reasonValidation': 'कारण 5 ते 300 अक्षरांचे असावे.',
+  'permissionEditor.adding': 'जोडत आहे',
+  'permissionEditor.removing': 'काढत आहे',
+  'permissionEditor.none': 'काहीही नाही',
+  'permissionEditor.changeSummary': 'बदलांचा सारांश',
+  'permissionEditor.selectAtLeastOne': 'किमान एक परवानगी निवडा.',
+  'permissionEditor.notSubAdmin': 'फक्त उप-प्रशासकाच्या परवानग्या संपादित करता येतात.',
+  'permissionEditor.catalogFallback': 'परवानगीचा तपशील उपलब्ध नाही.',
+  'permissionEditor.confirm.title': 'परवानगी बदलांची पुष्टी करा',
+  'permissionEditor.confirm.message': '{name} यांच्या परवानग्या बदलायच्या?',
+  'permissionEditor.saved': 'परवानग्या अद्ययावत केल्या.',
+};
+export default messages;

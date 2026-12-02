@@ -1,0 +1,16 @@
+export default {
+  "wWork.title": "माझे काम",
+  "wWork.chips.all": "सर्व",
+  "wWork.chips.pending": "प्रलंबित",
+  "wWork.chips.changes": "बदल आवश्यक",
+  "wWork.chips.verified": "मंजूर",
+  "wWork.chips.rejected": "नाकारले",
+  "wWork.chips.drafts": "मसुदे",
+  "wWork.chips.cancelled": "रद्द",
+  "wWork.moreFilters": "अधिक फिल्टर",
+  "wWork.asSurveyor": "तुम्ही सर्वेक्षक होता",
+  "wWork.asAssistant": "तुम्ही सहाय्यक होता",
+  "wWork.empty": "येथे कामाच्या नोंदी नाहीत.",
+  "wWork.add": "कामाची नोंद जोडा",
+  "wWork.entrySearch": "नोंद क्रमांक",
+};

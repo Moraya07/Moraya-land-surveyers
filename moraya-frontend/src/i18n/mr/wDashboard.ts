@@ -1,0 +1,18 @@
+export default {
+  "wDashboard.title": "मुख्यपृष्ठ",
+  "wDashboard.hello": "नमस्कार, {name}",
+  "wDashboard.add": "कामाची नोंद जोडा",
+  "wDashboard.pending": "प्रलंबित",
+  "wDashboard.changes": "बदल आवश्यक",
+  "wDashboard.verified": "मंजूर",
+  "wDashboard.rejected": "नाकारले",
+  "wDashboard.total": "एकूण नोंदी",
+  "wDashboard.attention": "लक्ष देणे आवश्यक",
+  "wDashboard.editResubmit": "बदल करून पुन्हा पाठवा",
+  "wDashboard.expenses": "माझे खर्च",
+  "wDashboard.myExpenses": "माझे खर्च पहा",
+  "wDashboard.recent": "अलीकडील काम",
+  "wDashboard.seeAll": "सर्व पहा",
+  "wDashboard.salary": "माझे वेतन",
+  "wDashboard.emptyFirst": "अजून काम नाही. पहिली कामाची नोंद जोडा.",
+};

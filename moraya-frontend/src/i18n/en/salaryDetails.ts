@@ -1,0 +1,32 @@
+const dictionary = {
+  'salaryDetails.error': 'The request could not be completed.',
+  'salaryDetails.notFound': 'Salary record not found.',
+  'salaryDetails.fields.designation': 'Designation',
+  'salaryDetails.fields.month': 'Month',
+  'salaryDetails.fields.amount': 'Salary amount',
+  'salaryDetails.fields.paid': 'Paid amount',
+  'salaryDetails.fields.pending': 'Pending amount',
+  'salaryDetails.fields.credited': 'Credited date',
+  'salaryDetails.fields.remarks': 'Remarks',
+  'salaryDetails.fields.cancelReason': 'Cancel reason',
+  'salaryDetails.edit.action': 'Edit salary',
+  'salaryDetails.edit.title': 'Edit salary record',
+  'salaryDetails.edit.reason': 'Reason for change',
+  'salaryDetails.edit.reasonHint': 'Required (5–300 characters) when amount, paid amount or status changes.',
+  'salaryDetails.edit.reasonRequired': 'Enter a reason of 5–300 characters when changing salary amounts or status.',
+  'salaryDetails.edit.validation': 'Enter a valid salary amount greater than zero.',
+  'salaryDetails.edit.paidValidation': 'Paid amount must be greater than zero and less than the salary amount.',
+  'salaryDetails.edit.creditedValidation': 'Enter a credited date that is not in the future.',
+  'salaryDetails.edit.noChanges': 'There are no changes to save.',
+  'salaryDetails.cancel.action': 'Cancel salary',
+  'salaryDetails.cancel.title': 'Cancel salary record',
+  'salaryDetails.cancel.description': 'This record will be marked as cancelled. Enter a reason (5–300 characters).',
+  'salaryDetails.cancel.reason': 'Reason',
+  'salaryDetails.cancel.confirm': 'Cancel salary',
+  'salaryDetails.history.title': 'History',
+  'salaryDetails.history.empty': 'No history available.',
+  'salaryDetails.history.system': 'System',
+  'salaryDetails.history.reason': 'Reason'
+};
+
+export default dictionary;

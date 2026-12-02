@@ -1,0 +1,28 @@
+const messages = {
+  'reports.title': 'अहवाल',
+  'reports.groups.work': 'काम',
+  'reports.groups.expense': 'खर्च',
+  'reports.groups.income': 'उत्पन्न',
+  'reports.groups.salary': 'पगार',
+  'reports.groups.financial': 'आर्थिक',
+  'reports.needs.employee': 'कर्मचारी',
+  'reports.needs.site': 'साइट',
+  'reports.needsLabel': 'आवश्यक',
+  'reports.empty': 'तुमच्या खात्यासाठी कोणतेही अहवाल उपलब्ध नाहीत.',
+  'reports.desc.overall-work-site': 'प्रत्येक साइटवरील भेटी आणि खर्च',
+  'reports.desc.personal-employee-work': 'एका कर्मचाऱ्याने केलेले सर्व काम',
+  'reports.desc.overall-employee-work': 'प्रत्येक कर्मचाऱ्याच्या कामाची संख्या',
+  'reports.desc.site-invoice': 'एका साइटवर केलेले सर्व काम',
+  'reports.desc.overall-site-expense': 'प्रत्येक साइटचा खर्च',
+  'reports.desc.individual-site-expense': 'एका साइटच्या खर्चाची यादी',
+  'reports.desc.employee-expense': 'एका कर्मचाऱ्याच्या खर्चाची यादी',
+  'reports.desc.overall-site-income': 'प्रत्येक साइटचे उत्पन्न',
+  'reports.desc.individual-site-income': 'एका साइटच्या उत्पन्नाची यादी',
+  'reports.desc.individual-employee-salary': 'एका कर्मचाऱ्याचा पगार',
+  'reports.desc.overall-salary': 'प्रत्येक कर्मचाऱ्याचा पगार',
+  'reports.desc.employee-salary-expense-summary': 'एका कर्मचाऱ्याचा महिन्यानुसार पगार आणि खर्च',
+  'reports.desc.site-net-balance': 'प्रत्येक साइटचे उत्पन्न वजा खर्च',
+  'reports.desc.overall-financial-summary': 'उत्पन्न, खर्च आणि पगार एकत्र',
+};
+
+export default messages;

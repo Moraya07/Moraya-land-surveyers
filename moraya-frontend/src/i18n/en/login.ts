@@ -1,0 +1,20 @@
+
+export default {
+  'login.title': 'Sign in',
+  'login.subtitle': 'Sign in to your Moraya employee account.',
+  'login.email': 'Email',
+  'login.emailPlaceholder': 'you@example.com',
+  'login.password': 'Password',
+  'login.passwordPlaceholder': 'Enter your password',
+  'login.signIn': 'Sign in',
+  'login.forgot': 'Forgot password?',
+  'login.forgotTitle': 'Reset your password',
+  'login.forgotSubtitle': 'Enter your account email. If it is registered, we will send a reset link.',
+  'login.sendLink': 'Send reset link',
+  'login.backToSignIn': 'Back to sign in',
+  'login.sent': 'If this email is registered, a reset link has been sent.',
+  'login.noAccount': 'Accounts are created by your administrator.',
+  'login.incorrect': 'Incorrect email or password.',
+  'login.inactive': 'This account is not active. Please contact your administrator.',
+  'login.sendAgainIn': 'Try again in {seconds}s',
+};

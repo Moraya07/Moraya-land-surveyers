@@ -1,0 +1,18 @@
+export default {
+  "wDashboard.title": "Home",
+  "wDashboard.hello": "Hello, {name}",
+  "wDashboard.add": "Add work entry",
+  "wDashboard.pending": "Pending",
+  "wDashboard.changes": "Changes requested",
+  "wDashboard.verified": "Verified",
+  "wDashboard.rejected": "Rejected",
+  "wDashboard.total": "Total entries",
+  "wDashboard.attention": "Needs your attention",
+  "wDashboard.editResubmit": "Edit and resubmit",
+  "wDashboard.expenses": "My expenses",
+  "wDashboard.myExpenses": "View my expenses",
+  "wDashboard.recent": "Recent work",
+  "wDashboard.seeAll": "See all",
+  "wDashboard.salary": "My salary",
+  "wDashboard.emptyFirst": "No work yet. Add your first work entry.",
+};

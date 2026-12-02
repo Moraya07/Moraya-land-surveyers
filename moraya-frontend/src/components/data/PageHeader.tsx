@@ -1,0 +1,51 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
+import { useT } from '../../i18n';
+
+export interface PageHeaderProps {
+  title: string;
+  subtitle?: string;
+  backTo?: string;
+  actions?: ReactNode;
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  backTo,
+  actions,
+}: PageHeaderProps) {
+  const { t } = useT();
+
+  return (
+    <header className="mb-5 flex flex-col gap-3">
+      <div className="flex min-w-0 items-start gap-3">
+        {backTo && (
+          <Link
+            to={backTo}
+            aria-label={t('common.back')}
+            className="touch mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-neutral-soft hover:text-ink focus-visible:outline-none"
+          >
+            <ChevronLeft size={20} aria-hidden="true" />
+          </Link>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold leading-7 text-ink">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="mt-1 text-sm leading-5 text-muted">{subtitle}</p>
+          )}
+        </div>
+      </div>
+
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 sm:pl-0">
+          {actions}
+        </div>
+      )}
+    </header>
+  );
+}

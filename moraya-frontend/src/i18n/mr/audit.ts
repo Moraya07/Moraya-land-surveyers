@@ -33,6 +33,8 @@ const messages = {
   'audit.action.EMPLOYEE_REVOKED': 'कर्मचाऱ्याचा प्रवेश रद्द केला',
   'audit.action.PASSWORD_RESET': 'पासवर्ड रीसेट केला',
   'audit.action.PASSWORD_CHANGED': 'पासवर्ड बदलला',
+  'audit.action.PHOTO_UPDATED': 'प्रोफाइल फोटो बदलला',
+  'audit.action.PHOTO_REMOVED': 'प्रोफाइल फोटो काढला',
   'audit.action.AADHAAR_VIEWED': 'आधार क्रमांक पाहिला',
   'audit.action.SUBADMIN_PROMOTED': 'उप-प्रशासक पद दिले',
   'audit.action.SUBADMIN_REVOKED': 'उप-प्रशासक प्रवेश काढला',

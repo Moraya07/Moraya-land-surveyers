@@ -11,6 +11,7 @@ export interface UserRow {
   role: Role;
   status: 'ACTIVE' | 'INACTIVE' | 'REVOKED';
   created_at: string;
+  photo_updated_at: string | null;
 }
 
 export interface PermissionRow {
@@ -34,6 +35,7 @@ export interface UserDto {
   designation: string;
   role: Role;
   status: 'ACTIVE' | 'INACTIVE' | 'REVOKED';
+  photoUpdatedAt: string | null;
   permissions: Permission[];
 }
 
@@ -47,7 +49,7 @@ export interface UserListResult {
 }
 
 const USER_COLUMNS =
-  'id, employee_code, name, email, designation, role, status, created_at';
+  'id, employee_code, name, email, designation, role, status, created_at, photo_updated_at';
 
 function escapeLike(value: string): string {
   return value.replace(/[%_\\]/g, '\\$&');
@@ -115,6 +117,7 @@ export async function findUsers(
       designation: employee.designation,
       role: employee.role,
       status: employee.status,
+      photoUpdatedAt: employee.photo_updated_at ?? null,
       permissions: permissionMap.get(employee.id) ?? [],
     })),
     total: count ?? 0,
@@ -276,6 +279,7 @@ export async function findUserDetail(
     designation: employee.designation,
     role: employee.role,
     status: employee.status,
+    photoUpdatedAt: employee.photo_updated_at ?? null,
     permissions,
   };
 }

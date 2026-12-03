@@ -22,17 +22,20 @@ export const cors: MiddlewareHandler<AppEnv> = async (
       'POST',
       'PUT',
       'PATCH',
+      'DELETE',
       'OPTIONS',
     ],
 
     allowHeaders: [
       'Authorization',
       'Content-Type',
+      'If-None-Match',
     ],
 
     exposeHeaders: [
       'X-Request-Id',
       'Content-Disposition',
+      'ETag',
     ],
 
     maxAge: 86400,

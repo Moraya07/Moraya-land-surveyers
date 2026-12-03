@@ -33,6 +33,8 @@ const messages = {
   'audit.action.EMPLOYEE_REVOKED': 'Employee access revoked',
   'audit.action.PASSWORD_RESET': 'Password reset',
   'audit.action.PASSWORD_CHANGED': 'Password changed',
+  'audit.action.PHOTO_UPDATED': 'Profile photo changed',
+  'audit.action.PHOTO_REMOVED': 'Profile photo removed',
   'audit.action.AADHAAR_VIEWED': 'Aadhaar viewed',
   'audit.action.SUBADMIN_PROMOTED': 'Sub-Admin promoted',
   'audit.action.SUBADMIN_REVOKED': 'Sub-Admin access removed',

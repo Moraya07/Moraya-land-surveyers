@@ -23,6 +23,7 @@ import { settingsRoutes } from './modules/settings/routes';
 import { auditRoutes } from './modules/audit/routes';
 import { reportsRoutes } from './reports/routes';
 import { exportRoutes } from './export/routes';
+import { photoRoutes } from './modules/photo/routes';
 
 export function registerRoutes(app: Hono<AppEnv>): void {
   app.get('/api/health', (c) =>
@@ -35,6 +36,8 @@ export function registerRoutes(app: Hono<AppEnv>): void {
   app.route('/api/auth', authRoutes);
   app.use('/api/*', requireAuth);
 
+  // photoRoutes: /api/me/photo, /api/employees/:id/photo
+  app.route('/api', photoRoutes);
   app.route('/api/me', meRoutes);
   app.route('/api/employees', employeesRoutes);
   app.route('/api', usersRoutes);

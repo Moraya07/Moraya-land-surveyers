@@ -25,6 +25,7 @@ export interface EmployeeRow {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  photo_updated_at: string | null;
 }
 
 export interface EmployeeDto {
@@ -40,6 +41,7 @@ export interface EmployeeDto {
   role: Role;
   status: EmployeeRow['status'];
   salaryVisible: boolean;
+  photoUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,7 +71,7 @@ export interface AuditRow {
 }
 
 const EMPLOYEE_COLUMNS =
-  'id,user_id,employee_code,sr_no,name,aadhaar_enc,aadhaar_hash,aadhaar_last4,email,designation,date_of_birth,date_of_joining,role,status,salary_visible,status_reason,created_by,created_at,updated_at';
+  'id,user_id,employee_code,sr_no,name,aadhaar_enc,aadhaar_hash,aadhaar_last4,email,designation,date_of_birth,date_of_joining,role,status,salary_visible,status_reason,created_by,created_at,updated_at,photo_updated_at';
 
 function escapeIlike(value: string): string {
   return value.replace(/[\\%_,()]/g, '\\$&');
@@ -89,6 +91,7 @@ export function mapEmployee(row: EmployeeRow): EmployeeDto {
     role: row.role,
     status: row.status,
     salaryVisible: row.salary_visible,
+    photoUpdatedAt: row.photo_updated_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

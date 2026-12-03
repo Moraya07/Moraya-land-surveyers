@@ -75,6 +75,7 @@ export async function login(
     user: toMePayload(auth, {
       designation: employee.designation,
       preferences: employee.preferences,
+      photo_updated_at: employee.photo_updated_at,
     }),
   };
 }

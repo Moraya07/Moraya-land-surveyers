@@ -14,11 +14,13 @@ export interface EmployeeAuthRow {
   status: string;
   salary_visible: boolean;
   preferences: unknown;
+  photo_updated_at: string | null;
 }
 
 export interface EmployeeProfileRow {
   designation: string;
   preferences: unknown;
+  photo_updated_at: string | null;
 }
 
 export interface Preferences {
@@ -62,7 +64,7 @@ export async function findEmployeeByUserId(
   const { data, error } = await db
     .from('employees')
     .select(
-      'id,user_id,employee_code,name,email,designation,role,status,salary_visible,preferences',
+      'id,user_id,employee_code,name,email,designation,role,status,salary_visible,preferences,photo_updated_at',
     )
     .eq('user_id', userId)
     .maybeSingle();
@@ -129,7 +131,7 @@ export async function getEmployeeProfile(
 ): Promise<EmployeeProfileRow> {
   const { data, error } = await db
     .from('employees')
-    .select('designation,preferences')
+    .select('designation,preferences,photo_updated_at')
     .eq('id', employeeId)
     .maybeSingle();
 
@@ -140,6 +142,7 @@ export async function getEmployeeProfile(
   return {
     designation: data.designation,
     preferences: data.preferences,
+    photo_updated_at: data.photo_updated_at ?? null,
   };
 }
 
@@ -158,7 +161,7 @@ export async function updateEmployeePreferences(
     .from('employees')
     .update({ preferences: merged })
     .eq('id', employeeId)
-    .select('designation,preferences')
+    .select('designation,preferences,photo_updated_at')
     .single();
 
   if (error || !data) {
@@ -168,6 +171,7 @@ export async function updateEmployeePreferences(
   return {
     designation: data.designation,
     preferences: data.preferences,
+    photo_updated_at: data.photo_updated_at ?? null,
   };
 }
 
@@ -186,5 +190,6 @@ export function toMePayload(
     permissions: auth.permissions,
     salaryVisible: auth.salaryVisible,
     preferences: normalizePreferences(profile.preferences),
+    photoUpdatedAt: profile.photo_updated_at,
   };
 }

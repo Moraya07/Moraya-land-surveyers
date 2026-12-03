@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -451,7 +452,7 @@ export function SiteDetailsPage() {
                       value: summaryQuery.data.pending.expensePaise == null
                         ? null
                         : <Money paise={summaryQuery.data.pending.expensePaise} />,
-                      tone: 'warn',
+                      tone: 'warn' as const,
                     },
                     {
                       label: t('siteDetails.pendingWork'),
@@ -462,7 +463,7 @@ export function SiteDetailsPage() {
                       value: summaryQuery.data.pending.incomePaise == null
                         ? null
                         : <Money paise={summaryQuery.data.pending.incomePaise} />,
-                      tone: 'warn',
+                      tone: 'warn' as const,
                     },
                   ].filter((item) => item.value !== null)}
                 />

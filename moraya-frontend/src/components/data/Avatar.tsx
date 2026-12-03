@@ -1,6 +1,6 @@
 import { UserRound } from 'lucide-react';
-import { initials } from '../lib/format';
-import { cn } from '../lib/cn';
+import { initials } from '../../lib/format';
+import { cn } from '../../lib/cn';
 
 export interface AvatarProps {
   name: string;

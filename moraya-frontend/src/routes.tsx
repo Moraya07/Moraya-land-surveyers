@@ -1,3 +1,4 @@
+
 import {
   lazy,
   Suspense,
@@ -20,9 +21,11 @@ import {
 } from './components/layout/Guards';
 
 import { AdminLayout } from './components/layout/AdminLayout';
+import { Splash } from './components/layout/Splash';
 import { WorkerLayout } from './components/layout/WorkerLayout';
 
 import { NoAccessPage } from './pages/NoAccessPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 import { SkeletonBlock } from './components/data/States';
 

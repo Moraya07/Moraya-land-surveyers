@@ -1,3 +1,4 @@
+
 import { useMemo, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -328,7 +329,7 @@ export function SalaryDetailsPage() {
 
             <Button
               onClick={() =>
-                document.getElementById('salary-edit-form')?.requestSubmit()
+                (document.getElementById('salary-edit-form') as HTMLFormElement | null)?.requestSubmit()
               }
               loading={editMutation.isPending}
             >

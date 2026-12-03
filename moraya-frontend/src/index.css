@@ -1,31 +1,32 @@
+@import './theme/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import './theme/tokens.css';
-
 @layer base {
-  * {
-    box-sizing: border-box;
-  }
-
   html {
     min-width: 320px;
     min-height: 100%;
-    background: var(--page);
-    text-size-adjust: 100%;
-    -webkit-text-size-adjust: 100%;
+    font-size: 13px;
+    scroll-behavior: smooth;
   }
 
   body {
     min-width: 320px;
     min-height: 100vh;
     margin: 0;
-    background: var(--page);
+    background-color: var(--page);
     color: var(--ink);
-    font-family: 'Public Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
-    font-size: 13px;
-    line-height: 1.45;
+    font-family:
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    font-feature-settings: "tnum";
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -37,11 +38,27 @@
   }
 
   button {
-    color: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
   }
 
   a {
     color: inherit;
+    text-decoration: none;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  * {
+    box-sizing: border-box;
   }
 
   :focus-visible {
@@ -50,36 +67,48 @@
   }
 
   ::selection {
-    background: var(--primary);
+    background-color: var(--primary);
+    color: #ffffff;
+  }
+}
+
+@layer components {
+  .landing-login-button {
+    display: inline-flex;
+    min-height: 44px;
+    min-width: 150px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #20252b;
+    border-radius: 6px;
+    background-color: #20252b;
+    padding: 10px 22px;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .landing-login-button:hover {
+    border-color: #111827;
+    background-color: #111827;
     color: #ffffff;
   }
 
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
-  }
-
-  *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background: var(--border);
-    background-clip: padding-box;
-  }
-
-  *::-webkit-scrollbar-track {
-    background: transparent;
+  .landing-login-button:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
   }
 }
 
 @layer utilities {
   .tabular {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum';
   }
 
   .touch {
@@ -103,18 +132,13 @@
   }
 }
 
-.page-transition,
-.dialog-transition {
-  transition: opacity 150ms ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

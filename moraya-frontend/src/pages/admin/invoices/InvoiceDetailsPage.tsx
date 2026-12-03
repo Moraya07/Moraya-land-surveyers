@@ -1,3 +1,4 @@
+
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -179,7 +180,7 @@ export function InvoiceDetailsPage() {
       setPaymentFormError(t('invoiceDetails.paymentDialog.amountRequired'));
       return;
     }
-    if (paymentAmount > invoice.outstandingPaise) {
+    if (!invoice || paymentAmount > invoice.outstandingPaise) {
       setPaymentFormError(t('invoiceDetails.paymentDialog.tooMuch'));
       return;
     }
@@ -377,12 +378,14 @@ export function InvoiceDetailsPage() {
         onClose={() => setPaymentToCancel(null)}
       />
 
-      {/* The supplied backend has no invoice PDF export route; keep email compose available without issuing an unsupported download request. */}
       <EmailShareDialog
         open={emailOpen}
         onClose={() => setEmailOpen(false)}
         subject={emailSubject}
         body={emailBody}
+        fetchPdf={() =>
+          api.download(`/invoices/${id}/export`, { format: 'pdf' })
+        }
       />
 
           </div>

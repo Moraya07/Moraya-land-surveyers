@@ -1,5 +1,6 @@
+
 import { useEffect, useMemo, useState } from 'react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -126,10 +127,7 @@ export function SettingsPage() {
     },
   });
 
-  const mobilesArray = useFieldArray({
-    control: companyForm.control,
-    name: 'mobiles',
-  });
+  const mobileValues = companyForm.watch('mobiles') ?? [];
 
   const bankForm = useForm<BankForm>({
     resolver: zodResolver(bankSchema),
@@ -396,17 +394,23 @@ export function SettingsPage() {
                         type="button"
                         size="sm"
                         variant="secondary"
-                        disabled={mobilesArray.fields.length >= 4}
-                        onClick={() => mobilesArray.append('')}
+                        disabled={mobileValues.length >= 4}
+                        onClick={() =>
+                          companyForm.setValue(
+                            'mobiles',
+                            [...mobileValues, ''],
+                            { shouldDirty: true },
+                          )
+                        }
                         leftIcon={<Plus size={15} />}
                       >
                         {t('settings.company.addNumber')}
                       </Button>
                     </div>
 
-                    {mobilesArray.fields.map((field, index) => (
+                    {mobileValues.map((_, index) => (
                       <div
-                        key={field.id}
+                        key={index}
                         className="flex items-start gap-2"
                       >
                         <div className="min-w-0 flex-1">
@@ -450,8 +454,16 @@ export function SettingsPage() {
                           variant="ghost"
                           size="sm"
                           aria-label={t('settings.company.removeNumber')}
-                          disabled={mobilesArray.fields.length <= 1}
-                          onClick={() => mobilesArray.remove(index)}
+                          disabled={mobileValues.length <= 1}
+                          onClick={() => {
+                            const nextMobiles = mobileValues.filter(
+                              (_, mobileIndex) => mobileIndex !== index,
+                            );
+                            companyForm.setValue('mobiles', nextMobiles, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          }}
                         >
                           <Trash2 size={16} />
                         </Button>

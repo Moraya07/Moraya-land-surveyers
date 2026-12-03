@@ -100,5 +100,12 @@ export function fromSupabaseError(
     return AppError.notFound('Record');
   }
 
+  // Server log only: the real database error. The client still gets
+  // the generic message below.
+  console.error('[db-error]', {
+    code: err.code ?? null,
+    message: err.message,
+  });
+
   return AppError.internal();
 }

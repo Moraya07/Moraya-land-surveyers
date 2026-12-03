@@ -1,4 +1,3 @@
-
 import type { Context, MiddlewareHandler } from 'hono';
 
 import type {
@@ -171,7 +170,7 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (
   } = await db
     .from('employees')
     .select(
-      'id, user_id, employee_code, name, email, role, status, salary_visible, employee_permissions(permission)',
+      'id, user_id, employee_code, name, email, role, status, salary_visible, employee_permissions!employee_permissions_employee_id_fkey(permission)',
     )
     .eq('user_id', userId)
     .maybeSingle();

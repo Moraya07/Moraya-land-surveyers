@@ -43,7 +43,7 @@ export function SegmentedControl({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'min-h-10 shrink-0 rounded px-3 text-sm font-medium',
+              'min-h-10 flex-auto shrink-0 rounded px-3 text-sm font-medium',
               'whitespace-nowrap transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               selected

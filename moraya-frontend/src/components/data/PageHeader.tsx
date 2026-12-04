@@ -39,14 +39,14 @@ export function PageHeader({
           <Link
             to={backTo}
             aria-label={t('common.back')}
-            className="touch mt-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-neutral-soft hover:text-ink focus-visible:outline-none lg:inline-flex"
+            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink hover:bg-neutral-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:inline-flex"
           >
             <ChevronLeft size={20} aria-hidden="true" />
           </Link>
         )}
 
         <div className="min-w-0 flex-1">
-          <h1 className="hidden text-xl font-semibold leading-7 text-ink lg:block">
+          <h1 className="hidden break-words py-2 text-xl font-bold leading-7 tracking-tight text-ink lg:block">
             {title}
           </h1>
           {subtitle && (

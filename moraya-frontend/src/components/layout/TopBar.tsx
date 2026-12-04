@@ -204,30 +204,42 @@ export function TopBar({
           <Link
             to={backTo}
             aria-label={t('common.back')}
-            className="press touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink lg:hidden"
+            className="press mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink lg:hidden"
           >
-            <ChevronLeft size={24} aria-hidden="true" />
+            <ChevronLeft size={22} aria-hidden="true" />
           </Link>
         ) : (
           <Link
             to={homePath}
             aria-label="Moraya home"
-            className="flex shrink-0 items-center pl-2 pr-1 lg:hidden"
+            className="mr-2 flex shrink-0 items-center pl-2 lg:hidden"
           >
             <Logo size={32} />
           </Link>
         )}
 
         {title && (
-          <h1 className="min-w-0 truncate text-lg font-semibold text-ink lg:hidden">
+          <h1 className="min-w-0 truncate text-lg font-bold leading-7 tracking-tight text-ink lg:hidden">
             {title}
           </h1>
         )}
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-        {/* Phones get language/theme from the More sheet. */}
-        <div className="hidden w-[120px] sm:block">
+        {/* Phones: one compact button on tab screens, so titles keep their room. */}
+        {!backTo && (
+          <button
+            type="button"
+            onClick={() => changeLanguage(lang === 'en' ? 'mr' : 'en')}
+            disabled={savingPreference}
+            aria-label={t('common.language')}
+            className="press inline-flex h-9 min-w-9 items-center justify-center rounded-full border border-line bg-surface px-3 text-xs font-bold text-ink sm:hidden"
+          >
+            {lang === 'en' ? 'मराठी' : 'EN'}
+          </button>
+        )}
+
+        <div className="hidden sm:block">
           <SegmentedControl
             value={lang}
             onChange={changeLanguage}

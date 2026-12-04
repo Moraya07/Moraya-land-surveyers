@@ -9,6 +9,7 @@ import { SessionProvider } from './api/session';
 import { ToastProvider } from './components/ui/Toast';
 
 import { App } from './App';
+import { startAppUpdates } from './lib/pwaUpdate';
 
 import './index.css';
 
@@ -33,3 +34,5 @@ createRoot(rootElement).render(
     </ThemeProvider>
   </I18nProvider>,
 );
+
+startAppUpdates();

@@ -66,15 +66,17 @@ export function WorkerDashboardPage() {
 
       {data && (
         <>
-          <section className="app-hero-worker max-lg:rounded-xl max-lg:p-5">
-            <h2 className="text-xl font-semibold text-ink max-lg:text-white">
-              {t('wDashboard.hello', { name: firstName })}
-            </h2>
-            <p className="mt-1 text-xs text-muted max-lg:text-white/80">{data.employee.employeeCode}</p>
+          <section className="app-hero-worker rounded-xl p-5 lg:flex lg:items-center lg:justify-between lg:gap-8 lg:p-7">
+            <div className="min-w-0">
+              <h2 className="text-xl font-semibold text-white lg:text-3xl">
+                {t('wDashboard.hello', { name: firstName })}
+              </h2>
+              <p className="mt-1 text-xs text-white/80">{data.employee.employeeCode}</p>
+            </div>
             <Button
               fullWidth
               size="lg"
-              className="mt-4 min-h-14 max-lg:!border-white max-lg:!bg-white max-lg:!text-[#b5171d]"
+              className="mt-4 min-h-14 !border-white !bg-white !text-[#b5171d] lg:mt-0 lg:!w-auto lg:min-w-[240px]"
               onClick={() => navigate('/worker/add')}
             >
               {t('wDashboard.add')}

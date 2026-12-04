@@ -84,27 +84,32 @@ function StatTile({
   );
 }
 
-function MobileBalanceCard({
+function BalanceCard({
   label,
   balance,
   items,
+  formula,
 }: {
   label: string;
   balance: number | null;
   items: { label: string; paise: number | null }[];
+  formula: string;
 }) {
   return (
-    <div className="app-hero rounded-xl p-5 text-white lg:hidden">
-      <p className="text-sm text-white/80">{label}</p>
-      <p className="mt-1 break-words text-[32px] font-bold leading-10 tabular">
-        <Money paise={balance} className="!text-white" />
-      </p>
+    <div className="app-hero rounded-xl p-5 text-white lg:flex lg:items-center lg:justify-between lg:gap-10 lg:p-7">
+      <div className="min-w-0">
+        <p className="text-sm text-white/80">{label}</p>
+        <p className="mt-1 break-words text-[32px] font-bold leading-10 tabular lg:text-[44px] lg:leading-[52px]">
+          <Money paise={balance} className="!text-white" />
+        </p>
+        <p className="mt-2 hidden text-xs text-white/70 lg:block">{formula}</p>
+      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:mt-0 lg:w-[460px] lg:gap-3">
         {items.map((item) => (
-          <div key={item.label} className="min-w-0 rounded-lg bg-white/15 px-3 py-2.5">
+          <div key={item.label} className="min-w-0 rounded-lg bg-white/15 px-3 py-2.5 lg:px-4 lg:py-3.5">
             <p className="truncate text-xs text-white/80">{item.label}</p>
-            <p className="mt-0.5 break-words text-base font-semibold tabular">
+            <p className="mt-0.5 break-words text-base font-semibold tabular lg:text-xl">
               <Money paise={item.paise} className="!text-white" />
             </p>
           </div>
@@ -417,7 +422,8 @@ export function AdminDashboardPage() {
       {data && (
         <>
           {hasFinancialOverview && (
-            <MobileBalanceCard
+            <BalanceCard
+              formula={t('dashboard.formula')}
               label={t('dashboard.netBalance')}
               balance={data.money.netBalancePaise}
               items={[
@@ -427,7 +433,7 @@ export function AdminDashboardPage() {
             />
           )}
 
-          <div className="grid grid-cols-3 gap-2 lg:gap-3 xl:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-4">
             <StatTile
               label={t('dashboard.activeEmployees')}
               value={data.counts.activeEmployees}
@@ -459,7 +465,7 @@ export function AdminDashboardPage() {
               data.money.siteIncomePaise !== null && (
                 <StatTile
                   label={t('dashboard.siteIncome')}
-                  className={hasFinancialOverview ? 'max-lg:hidden' : 'max-lg:col-span-3'}
+                  className={hasFinancialOverview ? 'hidden' : 'max-lg:col-span-3'}
                   value={
                     <Money
                       paise={data.money.siteIncomePaise}
@@ -473,7 +479,7 @@ export function AdminDashboardPage() {
               data.money.siteExpensePaise !== null && (
                 <StatTile
                   label={t('dashboard.siteExpenses')}
-                  className={hasFinancialOverview ? 'max-lg:hidden' : 'max-lg:col-span-3'}
+                  className={hasFinancialOverview ? 'hidden' : 'max-lg:col-span-3'}
                   value={
                     <Money
                       paise={data.money.siteExpensePaise}
@@ -498,55 +504,7 @@ export function AdminDashboardPage() {
               )}
           </div>
 
-          {hasFinancialOverview && (
-            <Section title={t('dashboard.overview')} className="max-lg:hidden">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-muted">
-                    {t('dashboard.income')}
-                  </span>
-
-                  <Money
-                    paise={data.money.siteIncomePaise}
-                    strong
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-muted">
-                    {t('dashboard.expenses')}
-                  </span>
-
-                  <Money
-                    paise={data.money.siteExpensePaise}
-                    strong
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
-                  <span className="font-medium text-ink">
-                    {t('dashboard.netBalance')}
-                  </span>
-
-                  <Money
-                    paise={data.money.netBalancePaise}
-                    strong
-                    tone={
-                      (data.money.netBalancePaise ?? 0) < 0
-                        ? 'bad'
-                        : 'default'
-                    }
-                  />
-                </div>
-
-                <p className="text-xs text-muted">
-                  {t('dashboard.formula')}
-                </p>
-              </div>
-            </Section>
-          )}
-
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
             {can('verification') &&
               pendingApprovals.length > 0 && (
                 <Section

@@ -1,4 +1,3 @@
-import { Outlet } from 'react-router-dom';
 import { useState } from 'react';
 
 import { useAuth } from '../../api/session';
@@ -9,6 +8,7 @@ import { Sidebar } from './Sidebar';
 import { TopBar, PageTitleProvider } from './TopBar';
 import { BottomTabs } from './BottomTabs';
 import { MoreSheet } from './MoreSheet';
+import { MainContent } from './MainContent';
 
 export function WorkerLayout() {
   const { user } = useAuth();
@@ -50,9 +50,7 @@ export function WorkerLayout() {
             homePath="/worker"
           />
 
-          <main className="mx-auto min-h-[calc(100dvh-4rem)] w-full max-w-[1200px] px-4 py-5 pb-[calc(5rem+var(--safe-bottom))] sm:px-6 xl:pb-6 print:ml-0 print:max-w-none print:p-0">
-            <Outlet />
-          </main>
+          <MainContent breakpoint="xl" />
         </div>
 
         <BottomTabs

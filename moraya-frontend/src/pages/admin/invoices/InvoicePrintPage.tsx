@@ -152,7 +152,7 @@ export function InvoicePrintPage() {
         }
       `}</style>
 
-      <div className="no-print sticky top-0 z-20 space-y-3 border-b border-line bg-page/95 py-3 backdrop-blur">
+      <div className="no-print sticky top-[var(--topbar-offset)] z-20 space-y-3 border-b border-line bg-page/95 py-3 backdrop-blur">
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button
             type="button"

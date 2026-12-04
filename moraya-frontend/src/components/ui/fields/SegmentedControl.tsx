@@ -27,7 +27,7 @@ export function SegmentedControl({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        'flex w-full min-w-0 gap-1 overflow-x-auto rounded-lg border border-line bg-page p-1',
+        'no-scrollbar flex w-full min-w-0 gap-1 overflow-x-auto rounded-lg border border-line bg-page p-1',
         className,
       )}
     >

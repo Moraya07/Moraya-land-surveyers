@@ -156,9 +156,9 @@ export function ResponsiveList<T>({
             }}
             tabIndex={onRowClick ? 0 : undefined}
             className={cn(
-              'min-w-0 rounded-lg border border-line bg-surface p-3',
+              'min-w-0 rounded-xl border border-line bg-surface p-3.5',
               onRowClick &&
-                'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
             )}
           >
             {renderCard(row)}

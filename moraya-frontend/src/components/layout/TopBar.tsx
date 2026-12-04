@@ -2,59 +2,136 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
-  type Dispatch,
-  type SetStateAction,
 } from 'react';
 
-import { Link } from 'react-router-dom';
-import { Moon, Sun } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { ChevronLeft, Moon, Sun } from 'lucide-react';
 
 import { api } from '../../api/client';
 import { useAuth } from '../../api/session';
 import type { Me } from '../../api/types';
 
 import { useT } from '../../i18n';
+import { cn } from '../../lib/cn';
 import { useTheme } from '../../theme/ThemeProvider';
 
 import { Avatar } from '../Avatar';
 import { Logo } from '../Logo';
 import { SegmentedControl } from '../ui/fields/SegmentedControl';
 
-const PageTitleContext = createContext<string>('');
+/**
+ * Page chrome shared between the page content and the app bar.
+ *
+ * `title` is shown in the mobile app bar. `backTo` marks a page as a
+ * "stack" screen (details, forms): the app bar shows a back button and
+ * the bottom tab bar is hidden, like a native app.
+ */
+export interface PageChrome {
+  title: string;
+  backTo: string | undefined;
+}
 
-const SetPageTitleContext =
-  createContext<Dispatch<SetStateAction<string>> | null>(null);
+type ChromeSetter = (patch: Partial<PageChrome>) => void;
+
+const EMPTY_CHROME: PageChrome = { title: '', backTo: undefined };
+
+const PageChromeContext = createContext<PageChrome>(EMPTY_CHROME);
+const SetPageChromeContext = createContext<ChromeSetter | null>(null);
 
 export function PageTitleProvider({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [title, setTitle] = useState('');
+  const [chrome, setChrome] = useState<PageChrome>(EMPTY_CHROME);
+
+  const update = useMemo<ChromeSetter>(
+    () => (patch) =>
+      setChrome((current) => {
+        const next = { ...current, ...patch };
+
+        return next.title === current.title &&
+          next.backTo === current.backTo
+          ? current
+          : next;
+      }),
+    [],
+  );
 
   return (
-    <SetPageTitleContext.Provider value={setTitle}>
-      <PageTitleContext.Provider value={title}>
+    <SetPageChromeContext.Provider value={update}>
+      <PageChromeContext.Provider value={chrome}>
         {children}
-      </PageTitleContext.Provider>
-    </SetPageTitleContext.Provider>
+      </PageChromeContext.Provider>
+    </SetPageChromeContext.Provider>
   );
 }
 
+/** Read the current page chrome (title / back target). */
+export function usePageChrome(): PageChrome {
+  return useContext(PageChromeContext);
+}
+
 export function usePageTitle(title: string): void {
-  const setTitle = useContext(SetPageTitleContext);
+  const update = useContext(SetPageChromeContext);
 
   useEffect(() => {
-    if (!setTitle) return;
+    if (!update) return;
 
-    setTitle(title);
+    update({ title });
 
     return () => {
-      setTitle('');
+      update({ title: '' });
     };
-  }, [setTitle, title]);
+  }, [update, title]);
+}
+
+/** Register the page as a stack screen with a back target. */
+export function usePageBack(backTo: string | undefined): void {
+  const update = useContext(SetPageChromeContext);
+
+  useEffect(() => {
+    if (!update) return;
+
+    update({ backTo });
+
+    return () => {
+      update({ backTo: undefined });
+    };
+  }, [update, backTo]);
+}
+
+export interface StackRoute {
+  /** True for detail / form screens (no tab bar, back button in app bar). */
+  isStack: boolean;
+  /** Where the back button goes. */
+  backTo: string | undefined;
+}
+
+/**
+ * Decides whether the current screen is a "stack" screen.
+ *
+ * A page can declare it explicitly with `PageHeader backTo`. Otherwise
+ * any route deeper than `/<area>/<section>` (for example
+ * `/admin/employees/12`) is treated as a stack screen whose parent path
+ * is the back target, so the layout stays stable while data is loading.
+ */
+export function useStackRoute(): StackRoute {
+  const { backTo } = usePageChrome();
+  const { pathname } = useLocation();
+
+  const segments = pathname.split('/').filter(Boolean);
+  const parent =
+    segments.length > 2
+      ? `/${segments.slice(0, -1).join('/')}`
+      : undefined;
+
+  const resolved = backTo ?? parent;
+
+  return { isStack: Boolean(resolved), backTo: resolved };
 }
 
 interface TopBarProps {
@@ -71,7 +148,8 @@ export function TopBar({
   const { t, lang, setLang } = useT();
   const { theme, toggle } = useTheme();
 
-  const pageTitle = useContext(PageTitleContext);
+  const { title } = usePageChrome();
+  const { backTo } = useStackRoute();
 
   const [savingPreference, setSavingPreference] =
     useState(false);
@@ -112,23 +190,44 @@ export function TopBar({
   }
 
   return (
-    <header className="no-print print:hidden sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-surface px-3 sm:px-5">
-      <div className="flex min-w-0 flex-1 items-center">
-        <Link
-          to={homePath}
-          aria-label="Moraya home"
-          className="flex items-center lg:hidden"
-        >
-          <Logo size={35} />
-        </Link>
+    <header
+      className={cn(
+        'no-print print:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-2 sm:px-5',
+        // Mobile: native app bar with safe-area support.
+        'min-h-[var(--topbar-offset)] pt-[var(--safe-top)] max-lg:bg-surface/90 max-lg:backdrop-blur-xl',
+        // Desktop: unchanged bar height.
+        'lg:min-h-16 lg:pt-0',
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-1 lg:gap-0">
+        {backTo ? (
+          <Link
+            to={backTo}
+            aria-label={t('common.back')}
+            className="press touch inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink lg:hidden"
+          >
+            <ChevronLeft size={24} aria-hidden="true" />
+          </Link>
+        ) : (
+          <Link
+            to={homePath}
+            aria-label="Moraya home"
+            className="flex shrink-0 items-center pl-2 pr-1 lg:hidden"
+          >
+            <Logo size={32} />
+          </Link>
+        )}
 
-        <h1 className="hidden min-w-0 truncate text-base font-semibold text-ink lg:block">
-          {pageTitle}
-        </h1>
+        {title && (
+          <h1 className="min-w-0 truncate text-lg font-semibold text-ink lg:hidden">
+            {title}
+          </h1>
+        )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        <div className="w-[108px] sm:w-[120px]">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+        {/* Phones get language/theme from the More sheet. */}
+        <div className="hidden w-[120px] sm:block">
           <SegmentedControl
             value={lang}
             onChange={changeLanguage}
@@ -147,7 +246,7 @@ export function TopBar({
           disabled={savingPreference}
           aria-label={t('common.theme')}
           title={t('common.theme')}
-          className="touch inline-flex h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-neutral-soft hover:text-ink disabled:opacity-50"
+          className="touch hidden h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-neutral-soft hover:text-ink disabled:opacity-50 sm:inline-flex"
         >
           {theme === 'light' ? (
             <Moon size={19} aria-hidden="true" />
@@ -160,7 +259,7 @@ export function TopBar({
           to={profilePath}
           aria-label={t('nav.profile')}
           title={t('nav.profile')}
-          className="touch inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="press touch inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Avatar
             name={user?.name ?? ''}

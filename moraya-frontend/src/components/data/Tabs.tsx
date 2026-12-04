@@ -26,7 +26,7 @@ export function Tabs({
 
   return (
     <div
-      className="min-w-0 overflow-x-auto border-b border-line"
+      className="no-scrollbar min-w-0 overflow-x-auto border-b border-line"
       role="tablist"
       aria-label={ariaLabel ?? t('common.actions')}
     >

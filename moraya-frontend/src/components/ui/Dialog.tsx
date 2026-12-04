@@ -118,7 +118,7 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-black/50 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -132,12 +132,17 @@ export function Dialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-surface shadow-xl outline-none sm:rounded-lg',
+          'flex max-h-[90dvh] w-full animate-sheet-up flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:animate-dialog-pop sm:rounded-lg sm:border-b sm:pb-0',
           size === 'sm'
             ? 'sm:max-w-[400px]'
             : 'sm:max-w-[560px]',
         )}
       >
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line sm:hidden"
+        />
+
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2
             id={titleId}
@@ -161,7 +166,7 @@ export function Dialog({
         </div>
 
         {footer && (
-          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line p-4">
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line p-4 max-sm:[&>button]:w-full sm:flex-row sm:flex-wrap sm:justify-end">
             {footer}
           </div>
         )}

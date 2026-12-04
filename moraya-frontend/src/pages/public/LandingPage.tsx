@@ -8,7 +8,7 @@ export function LandingPage() {
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-page px-5">
-      <header className="mx-auto flex w-full max-w-[1180px] flex-col items-center gap-3 pt-8 sm:pt-10 lg:flex-row lg:justify-between lg:gap-6">
+      <header className="mx-auto flex w-full max-w-[1180px] flex-col items-center gap-3 pt-[calc(var(--safe-top)+2rem)] sm:pt-10 lg:flex-row lg:justify-between lg:gap-6">
         <div className="flex flex-col items-center gap-3 text-center lg:flex-row lg:text-left">
           <Logo size={48} />
 

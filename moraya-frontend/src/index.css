@@ -112,7 +112,29 @@
   }
 
   .touch {
-    min-height: 44px;
+    min-height: var(--touch-h);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Pressed-state feedback for tappable rows and cards (touch devices). */
+  .press {
+    transition:
+      transform 120ms ease,
+      background-color 120ms ease,
+      opacity 120ms ease;
+  }
+
+  .press:active {
+    background-color: var(--neutral-bg);
+    transform: scale(0.985);
   }
 
   .hairline {
@@ -129,6 +151,65 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+  }
+}
+
+/*
+ * Mobile app mode. Everything below only applies under the `lg`
+ * breakpoint, so the desktop layout is untouched.
+ */
+@media (max-width: 1023.98px) {
+  html {
+    font-size: 14px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    overscroll-behavior-x: none;
+    -webkit-font-smoothing: antialiased;
+    -webkit-touch-callout: none;
+  }
+
+  /* App chrome should not be text-selectable by an accidental long-press. */
+  nav,
+  header,
+  button,
+  [role='tab'],
+  [role='radio'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* 16px inputs stop iOS Safari from zooming the page on focus. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select {
+    min-height: var(--control-h);
+  }
+
+  textarea {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  /* Smooth momentum scrolling for inner scrollers. */
+  .overflow-y-auto,
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Installed (standalone) app: behave like a native shell. */
+@media (display-mode: standalone) and (max-width: 1023.98px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
   }
 }
 

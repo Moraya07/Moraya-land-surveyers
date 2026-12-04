@@ -279,7 +279,7 @@ export function ReportPreviewPage() {
         }`}
       </style>
 
-      <div className="no-print sticky top-0 z-20 mb-3 flex flex-col gap-2 border-b border-line bg-page/95 py-3 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="no-print sticky top-[var(--topbar-offset)] z-20 mb-3 flex flex-col gap-2 border-b border-line bg-page/95 py-3 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center">
         <Button
           variant="secondary"
           onClick={() => navigate(builderUrl)}

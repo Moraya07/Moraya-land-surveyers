@@ -49,7 +49,7 @@ export function BottomSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end bg-black/50"
+      className="fixed inset-0 z-50 flex animate-fade-in items-end bg-black/50"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -60,12 +60,12 @@ export function BottomSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[85dvh] w-full flex-col rounded-t-xl border border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl outline-none"
+        className="flex max-h-[88dvh] w-full animate-sheet-up flex-col rounded-t-xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl outline-none"
       >
         <div className="flex shrink-0 flex-col items-center px-4 pt-2">
           <div
             aria-hidden="true"
-            className="mb-3 h-1 w-10 rounded-full bg-neutral-soft"
+            className="mb-3 h-1.5 w-10 rounded-full bg-line"
           />
           <div className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-line pb-3">
             <h2 id={titleId} className="text-base font-semibold text-ink">

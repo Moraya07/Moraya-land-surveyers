@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { useT } from '../../i18n';
+import { cn } from '../../lib/cn';
+import { usePageBack, usePageTitle } from '../layout/TopBar';
 
 export interface PageHeaderProps {
   title: string;
@@ -18,25 +20,34 @@ export function PageHeader({
 }: PageHeaderProps) {
   const { t } = useT();
 
+  // On mobile the title and back button are shown by the app bar.
+  usePageTitle(title);
+  usePageBack(backTo);
+
   return (
-    <header className="mb-5 flex flex-col gap-3">
-      <div className="flex min-w-0 items-start gap-3">
+    <header className="mb-4 flex flex-col gap-3 lg:mb-5">
+      <div
+        className={cn(
+          'min-w-0 items-start gap-3 lg:flex',
+          subtitle ? 'flex' : 'hidden',
+        )}
+      >
         {backTo && (
           <Link
             to={backTo}
             aria-label={t('common.back')}
-            className="touch mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-neutral-soft hover:text-ink focus-visible:outline-none"
+            className="touch mt-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-neutral-soft hover:text-ink focus-visible:outline-none lg:inline-flex"
           >
             <ChevronLeft size={20} aria-hidden="true" />
           </Link>
         )}
 
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold leading-7 text-ink">
+          <h1 className="hidden text-xl font-semibold leading-7 text-ink lg:block">
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-1 text-sm leading-5 text-muted">{subtitle}</p>
+            <p className="text-sm leading-5 text-muted lg:mt-1">{subtitle}</p>
           )}
         </div>
       </div>

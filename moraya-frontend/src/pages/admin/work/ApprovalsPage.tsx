@@ -489,7 +489,7 @@ export function ApprovalsPage() {
       )}
 
       {selectMode && selectedCanVerifyCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-lg backdrop-blur">
+        <div className="fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom))] z-30 border-t border-line bg-surface/95 p-3 shadow-lg backdrop-blur-xl lg:bottom-0 lg:pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
           <div className="mx-auto flex max-w-[760px] items-center justify-between gap-3">
             <p className="text-sm font-medium text-ink">
               {t('approvals.selected', { n: selectedIds.length })}

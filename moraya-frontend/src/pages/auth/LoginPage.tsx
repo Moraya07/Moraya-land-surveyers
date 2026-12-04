@@ -196,8 +196,8 @@ export function LoginPage() {
   const forgotEmailError = forgotForm.formState.errors.email?.message;
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-page px-4 py-12 text-ink">
-      <div className="absolute right-4 top-4 flex items-center gap-2 sm:right-6 sm:top-6">
+    <main className="relative flex min-h-[100dvh] items-center justify-center bg-page px-4 pb-[calc(var(--safe-bottom)+3rem)] pt-[calc(var(--safe-top)+4.5rem)] text-ink sm:py-12">
+      <div className="absolute right-4 top-[calc(var(--safe-top)+1rem)] flex items-center gap-2 sm:right-6 sm:top-6">
         <div
           className="inline-flex items-center rounded border border-line bg-surface p-1"
           aria-label={t('common.language')}
@@ -237,7 +237,7 @@ export function LoginPage() {
         </button>
       </div>
 
-      <section className="w-full max-w-[380px] rounded-lg border border-line bg-surface p-6 sm:p-8">
+      <section className="w-full max-w-[380px] rounded-xl border border-line bg-surface p-6 max-sm:border-transparent max-sm:bg-transparent max-sm:px-1 sm:p-8">
         <div className="mb-7 flex justify-center">
           <LogoWithName size={56} />
         </div>

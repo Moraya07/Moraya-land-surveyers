@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#d71f26" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Moraya" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="description" content="Moraya Land Surveyors work management application" />
     <link rel="icon" type="image/svg+xml" href="/moraya-logo.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -17,8 +23,10 @@
       (() => {
         const saved = localStorage.getItem('moraya.theme');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.dataset.theme =
-          saved === 'dark' || (!saved && prefersDark) ? 'dark' : 'light';
+        const dark = saved === 'dark' || (!saved && prefersDark);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#161a1f' : '#ffffff');
       })();
     </script>
     <title>Moraya Land Surveyors</title>

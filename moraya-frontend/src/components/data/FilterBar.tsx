@@ -54,7 +54,7 @@ export function FilterBar({
             value={search.value}
             onChange={(event) => search.onChange(event.target.value)}
             placeholder={search.placeholder}
-            className="touch h-11 w-full rounded-md border border-line bg-bg pl-10 pr-3 text-sm text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary"
+            className="touch h-11 w-full rounded-md border border-line bg-surface pl-10 pr-3 text-sm text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary"
           />
         </label>
       )}

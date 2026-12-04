@@ -419,7 +419,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
         <Textarea id="work-remarks" rows={3} maxLength={500} showCount {...register('remarks')} />
       </FormField>
 
-      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface/95 p-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         <div className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:justify-end">
           <Button type="submit" size="lg" fullWidth loading={isSubmitting}>
             {mode === 'edit'

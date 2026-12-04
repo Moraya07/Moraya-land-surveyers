@@ -1,4 +1,3 @@
-
 name = "moraya-api"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
@@ -8,26 +7,13 @@ compatibility_flags = ["nodejs_compat"]
 ENVIRONMENT = "development"
 ALLOWED_ORIGINS = "http://localhost:5173"
 
-[env.test]
-name = "moraya-api-test"
-
-[env.test.vars]
-ENVIRONMENT = "test"
-ALLOWED_ORIGINS = "http://localhost:5173"
-
 [env.production]
-name = "moraya-api-production"
+name = "moraya-api"
 
 [env.production.vars]
 ENVIRONMENT = "production"
-ALLOWED_ORIGINS = "https://your-production-domain.com"
+# Frontend URL(s), comma separated, no trailing slash
+ALLOWED_ORIGINS = "https://moraya.moraya1902.workers.dev"
 
 [observability]
 enabled = true
-
-# Set secrets with:
-# npx wrangler secret put SUPABASE_URL
-# npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-# npx wrangler secret put SUPABASE_ANON_KEY
-# npx wrangler secret put AADHAAR_ENC_KEY
-# npx wrangler secret put AADHAAR_HASH_KEY

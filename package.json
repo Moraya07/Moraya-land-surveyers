@@ -1,0 +1,12 @@
+{
+  "name": "moraya",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix moraya-frontend ci && npm --prefix moraya-backend install",
+    "build": "npm --prefix moraya-frontend run build",
+    "dev:api": "npm --prefix moraya-backend run dev",
+    "dev:web": "npm --prefix moraya-frontend run dev",
+    "deploy": "npm run build && npm --prefix moraya-backend exec -- wrangler deploy --env production",
+    "deploy:test": "npm run build && npm --prefix moraya-backend exec -- wrangler deploy --env test"
+  }
+}

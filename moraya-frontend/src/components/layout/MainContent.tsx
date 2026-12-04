@@ -19,6 +19,7 @@ export function MainContent({ breakpoint = 'lg' }: MainContentProps) {
 
   return (
     <main
+      data-stack={isStack}
       className={cn(
         'mx-auto min-h-[calc(100dvh-var(--topbar-offset))] w-full max-w-[1200px] px-4 py-4 sm:px-6 sm:py-5 print:ml-0 print:max-w-none print:p-0',
         isStack

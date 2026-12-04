@@ -42,45 +42,41 @@ export function FilterBar({
 
   return (
     <div className={cn('space-y-3', className)}>
-      {search && (
-        <label className="relative block w-full sm:max-w-sm">
-          <Search
-            size={17}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
-            value={search.value}
-            onChange={(event) => search.onChange(event.target.value)}
-            placeholder={search.placeholder}
-            className="touch h-11 w-full rounded-md border border-line bg-surface pl-10 pr-3 text-sm text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary"
-          />
-        </label>
-      )}
+      <div className="flex items-center gap-2">
+        {search && (
+          <label className="relative block min-w-0 flex-1 sm:max-w-sm">
+            <Search
+              size={17}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              type="search"
+              value={search.value}
+              onChange={(event) => search.onChange(event.target.value)}
+              placeholder={search.placeholder}
+              className="touch h-11 w-full rounded-md border border-line bg-surface pl-10 pr-3 text-sm text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary max-lg:rounded-full"
+            />
+          </label>
+        )}
+
+        {children && (
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-label={t('common.filters')}
+            className="press touch relative inline-flex w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink sm:hidden"
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            {hasActive && (
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
+            )}
+          </button>
+        )}
+      </div>
 
       <div className="hidden flex-wrap items-center gap-2 sm:flex">
         {filterContent}
-      </div>
-
-      <div className="flex items-center gap-2 sm:hidden">
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<SlidersHorizontal size={16} />}
-          onClick={() => setFiltersOpen(true)}
-        >
-          {t('common.filters')}
-          {hasActive && (
-            <span className="ml-1 inline-block h-2 w-2 rounded-full bg-primary" />
-          )}
-        </Button>
-        {hasActive && onClear && (
-          <Button type="button" variant="ghost" size="sm" onClick={onClear}>
-            {t('common.clear')}
-          </Button>
-        )}
       </div>
 
       <BottomSheet

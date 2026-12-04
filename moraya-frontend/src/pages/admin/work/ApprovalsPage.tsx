@@ -1,3 +1,4 @@
+import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -250,6 +251,7 @@ export function ApprovalsPage() {
         ]}
       />
 
+      <MobileFilters active={Boolean(params.siteId || params.employeeId || params.from || params.to)}>
       <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3 sm:flex-row sm:flex-wrap">
         <div className="w-full sm:w-64">
           <SearchSelect<SiteDto>
@@ -313,6 +315,7 @@ export function ApprovalsPage() {
           </Button>
         )}
       </div>
+      </MobileFilters>
 
       {queueQuery.isPending ? (
         <div className="mx-auto w-full max-w-[760px]">

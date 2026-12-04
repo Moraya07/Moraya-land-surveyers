@@ -270,7 +270,7 @@ export function WorkEntryDetailsPage() {
               },
               {
                 label: t('workDetails.fields.category'),
-                value: t(`expenseCategory.${detail.expense.category}`),
+                value: t(`category.${detail.expense.category}`),
               },
               {
                 label: t('common.status'),

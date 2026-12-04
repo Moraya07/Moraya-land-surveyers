@@ -174,7 +174,7 @@ export function EmployeesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader fab
         title={t('employees.title')}
         actions={can('employee_management') ? (
           <Button

@@ -194,7 +194,7 @@ export function TopBar({
       className={cn(
         'no-print print:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-2 sm:px-5',
         // Mobile: native app bar with safe-area support.
-        'min-h-[var(--topbar-offset)] pt-[var(--safe-top)] max-lg:bg-surface/90 max-lg:backdrop-blur-xl',
+        'min-h-[var(--topbar-offset)] pt-[var(--safe-top)] max-lg:border-transparent max-lg:bg-page/90 max-lg:backdrop-blur-xl',
         // Desktop: unchanged bar height.
         'lg:min-h-16 lg:pt-0',
       )}

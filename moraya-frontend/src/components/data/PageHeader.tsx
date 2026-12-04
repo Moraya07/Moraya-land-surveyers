@@ -10,6 +10,8 @@ export interface PageHeaderProps {
   subtitle?: string;
   backTo?: string;
   actions?: ReactNode;
+  /** On phones, show the single action as a floating "+" button. */
+  fab?: boolean;
 }
 
 export function PageHeader({
@@ -17,6 +19,7 @@ export function PageHeader({
   subtitle,
   backTo,
   actions,
+  fab = false,
 }: PageHeaderProps) {
   const { t } = useT();
 
@@ -25,7 +28,7 @@ export function PageHeader({
   usePageBack(backTo);
 
   return (
-    <header className="mb-4 flex flex-col gap-3 lg:mb-5">
+    <header className="app-header mb-4 flex flex-col gap-3 lg:mb-5">
       <div
         className={cn(
           'min-w-0 items-start gap-3 lg:flex',
@@ -53,7 +56,12 @@ export function PageHeader({
       </div>
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 sm:pl-0">
+        <div
+          className={cn(
+            'app-actions flex flex-wrap items-center gap-2 sm:pl-0',
+            fab && 'app-fab',
+          )}
+        >
           {actions}
         </div>
       )}

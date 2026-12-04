@@ -173,7 +173,7 @@ export function SitesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader fab
         title={t('sites.title')}
         actions={canManageSites ? (
           <Button

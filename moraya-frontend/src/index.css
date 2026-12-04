@@ -205,6 +205,94 @@
   }
 }
 
+/* Brand card used at the top of the mobile home screens. */
+.app-hero {
+  background: linear-gradient(135deg, #d71f26 0%, #8f1117 100%);
+  box-shadow: 0 10px 24px rgb(143 17 23 / 0.25);
+}
+
+@media (max-width: 1023.98px) {
+  .app-hero-worker {
+    background: linear-gradient(135deg, #d71f26 0%, #8f1117 100%);
+    box-shadow: 0 10px 24px rgb(143 17 23 / 0.25);
+  }
+}
+
+/* Mobile app components. */
+@media (max-width: 1023.98px) {
+  /* A page's single "Add / Create" action becomes a floating action button. */
+  .app-fab > button:only-child {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+    z-index: 30;
+    min-height: 56px;
+    padding: 0 20px 0 16px;
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+  }
+
+  .app-fab > button:only-child::before {
+    content: '+';
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  main[data-stack='true'] .app-fab > button:only-child {
+    bottom: calc(var(--safe-bottom) + 16px);
+  }
+
+  main:has(.app-fab > button:only-child) {
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 96px);
+  }
+
+  /* No empty gap when the header only holds the floating button. */
+  .app-header:has(> div:first-child.hidden):has(.app-fab > button:only-child),
+  .app-header:has(> div:first-child.hidden):not(:has(.app-actions)) {
+    margin: 0;
+  }
+
+  /* Several actions (detail screens) share the row as equal tiles. */
+  .app-actions > div:only-child:has(> button + button) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-actions > div:only-child > button {
+    white-space: normal;
+  }
+
+  .app-actions > div:only-child > button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .app-chips {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    gap: 8px;
+  }
+
+  .app-chips > button {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    padding: 0 16px;
+  }
+
+  .app-chips > button[aria-checked='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  main section.rounded-lg {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+}
+
 /* Installed (standalone) app: behave like a native shell. */
 @media (display-mode: standalone) and (max-width: 1023.98px) {
   html,

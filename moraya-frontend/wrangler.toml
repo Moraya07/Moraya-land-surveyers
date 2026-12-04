@@ -1,4 +1,4 @@
-name = "moraya"
+name = "moraya-frontend"
 compatibility_date = "2025-09-01"
 
 [assets]

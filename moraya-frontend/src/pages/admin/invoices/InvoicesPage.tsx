@@ -1,3 +1,4 @@
+import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -76,12 +77,13 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('invoices.title')} actions={<Button onClick={() => navigate('/admin/invoices/new')}>{t('invoices.create')}</Button>} />
+      <PageHeader fab title={t('invoices.title')} actions={<Button onClick={() => navigate('/admin/invoices/new')}>{t('invoices.create')}</Button>} />
       <SummaryStrip items={[
         { label: t('invoices.invoiced'), value: <Money paise={meta?.totals?.totalPaise ?? 0} /> },
         { label: t('invoices.received'), value: <Money paise={meta?.totals?.paidPaise ?? 0} />, tone: 'ok' },
         { label: t('invoices.outstanding'), value: <Money paise={meta?.totals?.outstandingPaise ?? 0} />, tone: (meta?.totals?.outstandingPaise ?? 0) > 0 ? 'warn' : 'ok' },
       ]} />
+      <MobileFilters active={Boolean(params.q || params.status || params.clientName || params.siteId || params.from || params.to)}>
       <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput value={params.q} onChange={(event) => setParams({ q: event.currentTarget.value })} placeholder={t('invoices.searchPlaceholder')} />
         <Select value={params.status} onChange={(status) => setParams({ status })} placeholder={t('invoices.allStatuses')} options={(['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'] as InvoiceStatus[]).map((value) => ({ value, label: t(`status.${value}`) }))} />
@@ -107,6 +109,7 @@ export function InvoicesPage() {
           { value: 'totalPaise:desc', label: t('invoices.sortHighest') },
         ]} />
       </section>
+      </MobileFilters>
       <ResponsiveList
         rows={rows}
         getKey={(row) => row.id}

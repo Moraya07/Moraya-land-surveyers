@@ -1,3 +1,4 @@
+import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -171,7 +172,7 @@ export function IncomePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      <PageHeader fab
         title={t('income.title')}
         actions={
           <Button onClick={() => navigate('/admin/income/new')}>
@@ -209,6 +210,7 @@ export function IncomePage() {
         </p>
       )}
 
+      <MobileFilters active={Boolean(params.q || params.status || params.siteId || params.clientName || params.from || params.to)}>
       <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput
           aria-label={t('common.search')}
@@ -289,6 +291,7 @@ export function IncomePage() {
           ]}
         />
       </section>
+      </MobileFilters>
 
       <ResponsiveList
         rows={rows}

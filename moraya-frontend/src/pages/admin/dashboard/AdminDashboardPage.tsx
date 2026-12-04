@@ -20,7 +20,6 @@ import {
   SkeletonBlock,
 } from '../../../components/data/States';
 import { StatusBadge } from '../../../components/data/StatusBadge';
-import { Select } from '../../../components/ui/fields/Select';
 import { SegmentedControl } from '../../../components/ui/fields/SegmentedControl';
 import { useT } from '../../../i18n';
 import { formatMonth } from '../../../lib/format';
@@ -47,15 +46,17 @@ function StatTile({
   value,
   href,
   warning = false,
+  className = '',
 }: {
   label: string;
   value: ReactNode;
   href?: string;
   warning?: boolean;
+  className?: string;
 }) {
   const content = (
     <div
-      className={`min-w-0 rounded-lg border border-line bg-surface p-3 sm:p-4 ${
+      className={`h-full min-w-0 rounded-lg border border-line bg-surface p-3 sm:p-4 ${
         href ? 'transition-colors hover:bg-neutral-soft' : ''
       }`}
     >
@@ -74,12 +75,42 @@ function StatTile({
   return href ? (
     <Link
       to={href}
-      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={`block min-w-0 rounded-lg ${className} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
     >
       {content}
     </Link>
   ) : (
-    content
+    <div className={`min-w-0 ${className}`}>{content}</div>
+  );
+}
+
+function MobileBalanceCard({
+  label,
+  balance,
+  items,
+}: {
+  label: string;
+  balance: number | null;
+  items: { label: string; paise: number | null }[];
+}) {
+  return (
+    <div className="app-hero rounded-xl p-5 text-white lg:hidden">
+      <p className="text-sm text-white/80">{label}</p>
+      <p className="mt-1 break-words text-[32px] font-bold leading-10 tabular">
+        <Money paise={balance} className="!text-white" />
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        {items.map((item) => (
+          <div key={item.label} className="min-w-0 rounded-lg bg-white/15 px-3 py-2.5">
+            <p className="truncate text-xs text-white/80">{item.label}</p>
+            <p className="mt-0.5 break-words text-base font-semibold tabular">
+              <Money paise={item.paise} className="!text-white" />
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -362,11 +393,12 @@ export function AdminDashboardPage() {
             </div>
 
             <div className="w-full lg:hidden">
-              <Select
+              <SegmentedControl
                 value={period}
                 onChange={changePeriod}
                 options={periodOptions}
-                aria-label={t('common.period')}
+                ariaLabel={t('common.period')}
+                className="app-chips"
               />
             </div>
           </>
@@ -384,7 +416,18 @@ export function AdminDashboardPage() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {hasFinancialOverview && (
+            <MobileBalanceCard
+              label={t('dashboard.netBalance')}
+              balance={data.money.netBalancePaise}
+              items={[
+                { label: t('dashboard.income'), paise: data.money.siteIncomePaise },
+                { label: t('dashboard.expenses'), paise: data.money.siteExpensePaise },
+              ]}
+            />
+          )}
+
+          <div className="grid grid-cols-3 gap-2 lg:gap-3 xl:grid-cols-6">
             <StatTile
               label={t('dashboard.activeEmployees')}
               value={data.counts.activeEmployees}
@@ -416,6 +459,7 @@ export function AdminDashboardPage() {
               data.money.siteIncomePaise !== null && (
                 <StatTile
                   label={t('dashboard.siteIncome')}
+                  className={hasFinancialOverview ? 'max-lg:hidden' : 'max-lg:col-span-3'}
                   value={
                     <Money
                       paise={data.money.siteIncomePaise}
@@ -429,6 +473,7 @@ export function AdminDashboardPage() {
               data.money.siteExpensePaise !== null && (
                 <StatTile
                   label={t('dashboard.siteExpenses')}
+                  className={hasFinancialOverview ? 'max-lg:hidden' : 'max-lg:col-span-3'}
                   value={
                     <Money
                       paise={data.money.siteExpensePaise}
@@ -442,6 +487,7 @@ export function AdminDashboardPage() {
               data.money.salaryPendingPaise !== null && (
                 <StatTile
                   label={t('dashboard.salaryPending')}
+                  className="max-lg:col-span-3"
                   value={
                     <Money
                       paise={data.money.salaryPendingPaise}
@@ -453,7 +499,7 @@ export function AdminDashboardPage() {
           </div>
 
           {hasFinancialOverview && (
-            <Section title={t('dashboard.overview')}>
+            <Section title={t('dashboard.overview')} className="max-lg:hidden">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span className="text-muted">

@@ -821,7 +821,7 @@ export function EmployeeDetailsPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">{item.expenseNo} · {item.site.name}</p>
                     <p className="mt-1 text-xs text-muted">
-                      <DateText value={item.expenseDate} /> · {t(`expenseCategory.${item.category}`)}
+                      <DateText value={item.expenseDate} /> · {t(`category.${item.category}`)}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

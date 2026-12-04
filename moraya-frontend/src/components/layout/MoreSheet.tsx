@@ -113,10 +113,12 @@ export function MoreSheet({
                   'press flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-center text-xs font-medium',
                   active
                     ? 'border-primary/40 bg-primary/10 text-primary'
-                    : 'border-line bg-page text-ink',
+                    : 'border-transparent bg-page text-ink',
                 )}
               >
-                <Icon size={24} aria-hidden="true" />
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-primary shadow-sm">
+                  <Icon size={22} aria-hidden="true" />
+                </span>
                 <span className="line-clamp-2 break-words leading-tight">
                   {t(item.key)}
                 </span>
@@ -132,10 +134,12 @@ export function MoreSheet({
                 'press flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-center text-xs font-medium',
                 pathname === profilePath
                   ? 'border-primary/40 bg-primary/10 text-primary'
-                  : 'border-line bg-page text-ink',
+                  : 'border-transparent bg-page text-ink',
               )}
             >
-              <UserRound size={24} aria-hidden="true" />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-primary shadow-sm">
+                <UserRound size={22} aria-hidden="true" />
+              </span>
               <span className="line-clamp-2 break-words leading-tight">
                 {t('nav.profile')}
               </span>

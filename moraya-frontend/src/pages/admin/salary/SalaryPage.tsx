@@ -1,3 +1,4 @@
+import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -148,7 +149,7 @@ export function SalaryPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      <PageHeader fab
         title={t('salary.title')}
         actions={
           <Button
@@ -190,6 +191,7 @@ export function SalaryPage() {
         ]}
       />
 
+      <MobileFilters active={Boolean(params.q || params.employeeId || params.status || params.fromMonth || params.toMonth)}>
       <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput
           value={params.q}
@@ -264,6 +266,7 @@ export function SalaryPage() {
           ]}
         />
       </section>
+      </MobileFilters>
 
       <ResponsiveList
         rows={rows}

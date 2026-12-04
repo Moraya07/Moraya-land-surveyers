@@ -68,6 +68,7 @@ export function MyWorkPage() {
             value={params.status}
             onChange={(status) => setParams({ status, page: '1' })}
             options={options}
+            className="app-chips"
           />
         </div>
       </div>

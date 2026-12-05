@@ -103,10 +103,13 @@ export function FloatingPanel({
     const placeAbove =
       panel.offsetHeight > spaceBelow && spaceAbove > spaceBelow;
 
+    const room = Math.max(160, placeAbove ? spaceAbove - 4 : spaceBelow - 4);
+
     setStyle({
       position: 'fixed',
       left,
       width: panelWidth,
+      maxHeight: room,
       ...(placeAbove
         ? { bottom: viewportHeight - rect.top + 4 }
         : { top: rect.bottom + 4 }),
@@ -134,9 +137,18 @@ export function FloatingPanel({
     window.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('resize', onScrollOrResize);
 
+    // Content can change height while open (results load, search filters).
+    const observer =
+      typeof ResizeObserver !== 'undefined' && panelRef.current
+        ? new ResizeObserver(() => reposition())
+        : null;
+
+    if (observer && panelRef.current) observer.observe(panelRef.current);
+
     return () => {
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
+      observer?.disconnect();
     };
   }, [open, mobile, reposition]);
 
@@ -149,6 +161,12 @@ export function FloatingPanel({
       if (!target) return;
       if (panelRef.current?.contains(target)) return;
       if (anchorRef.current?.contains(target)) return;
+
+      // A click on the field's <label> is forwarded to the field, which
+      // toggles the panel itself. Closing here would make it reopen.
+      const label =
+        target instanceof Element ? target.closest('label') : null;
+      if (label && label.control === anchorRef.current) return;
 
       onClose();
     }
@@ -236,7 +254,7 @@ export function FloatingPanel({
       style={style}
       onKeyDown={handleKeyDown}
       className={cn(
-        'z-[80] overflow-hidden rounded-lg border border-line bg-surface shadow-lg',
+        'z-[80] flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-lg',
         className,
       )}
     >

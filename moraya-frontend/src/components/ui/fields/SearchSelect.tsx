@@ -1,4 +1,3 @@
-import { lockBodyScroll } from '../../../lib/scrollLock';
 import {
   useCallback,
   useEffect,
@@ -8,8 +7,10 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Check, ChevronDown, LoaderCircle, Search, X } from 'lucide-react';
+import { useT } from '../../../i18n';
 import { useDebounced } from '../../../lib/useDebounced';
 import { cn } from '../../../lib/cn';
+import { FloatingPanel } from './FloatingPanel';
 
 export interface SearchSelectProps<T> {
   value: string | null;
@@ -49,9 +50,9 @@ export function SearchSelect<T>({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const { t } = useT();
 
-  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -86,23 +87,14 @@ export function SearchSelect<T>({
   }, [items, search, onSearch, getLabel, getSublabel]);
 
   useEffect(() => {
-    const media = window.matchMedia('(min-width: 1024px)');
-
-    const updateViewport = () => {
-      setIsDesktop(media.matches);
-    };
-
-    updateViewport();
-    media.addEventListener('change', updateViewport);
-
-    return () => {
-      media.removeEventListener('change', updateViewport);
-    };
-  }, []);
-
-  useEffect(() => {
     if (open) {
-      inputRef.current?.focus();
+      // The panel is portaled and positioned in a layout effect, so focus
+      // the search box once it is visible.
+      const frame = window.requestAnimationFrame(() => {
+        inputRef.current?.focus({ preventScroll: true });
+      });
+
+      return () => window.cancelAnimationFrame(frame);
     } else {
       setSearch('');
       setActiveIndex(0);
@@ -118,35 +110,6 @@ export function SearchSelect<T>({
   useEffect(() => {
     setActiveIndex(0);
   }, [search, filteredItems.length]);
-
-  useEffect(() => {
-    if (!open || isDesktop) {
-      return;
-    }
-
-    return lockBodyScroll();
-  }, [open, isDesktop]);
-
-  useEffect(() => {
-    if (!open || !isDesktop) {
-      return;
-    }
-
-    function handlePointerDown(event: MouseEvent) {
-      if (
-        rootRef.current &&
-        !rootRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handlePointerDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-    };
-  }, [open, isDesktop]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -223,7 +186,7 @@ export function SearchSelect<T>({
       id={listboxId}
       role="listbox"
       aria-label={placeholder}
-      className="max-h-72 overflow-y-auto overscroll-contain"
+      className="min-h-0 max-h-72 flex-1 overflow-y-auto overscroll-contain"
     >
       {loading && filteredItems.length === 0 ? (
         <div className="flex min-h-20 items-center justify-center gap-2 text-sm text-muted">
@@ -231,7 +194,7 @@ export function SearchSelect<T>({
             className="h-4 w-4 animate-spin"
             aria-hidden="true"
           />
-          <span>Loading...</span>
+          <span>{t('common.loading')}</span>
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="px-4 py-8 text-center text-sm text-muted">
@@ -248,6 +211,7 @@ export function SearchSelect<T>({
           return (
             <button
               key={itemId}
+              id={`${id ?? 'search-select'}-option-${index}`}
               ref={(element) => {
                 optionRefs.current[index] = element;
               }}
@@ -321,9 +285,10 @@ export function SearchSelect<T>({
   );
 
   return (
-    <div ref={rootRef} className={cn('relative w-full', className)}>
+    <div className={cn('relative w-full', className)}>
       <div className="relative">
         <button
+          ref={triggerRef}
           id={id}
           type="button"
           disabled={disabled}
@@ -372,53 +337,17 @@ export function SearchSelect<T>({
         />
       </div>
 
-      {open && isDesktop && (
-        <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border border-line bg-surface shadow-lg">
-          <div className="border-b border-line p-2">
-            {searchBox}
-          </div>
+      <FloatingPanel
+        open={open}
+        anchorRef={triggerRef}
+        onClose={close}
+        title={placeholder}
+        minWidth={240}
+      >
+        <div className="border-b border-line p-2">{searchBox}</div>
 
-          {results}
-        </div>
-      )}
-
-      {open && !isDesktop && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col bg-page"
-          role="dialog"
-          aria-modal="true"
-          aria-label={placeholder}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              close();
-            }
-          }}
-        >
-          <div className="flex min-h-14 items-center justify-between border-b border-line px-4">
-            <h2 className="text-base font-semibold text-ink">
-              {placeholder}
-            </h2>
-
-            <button
-              type="button"
-              onClick={close}
-              className="touch flex h-11 items-center gap-2 rounded px-3 text-sm font-medium text-ink hover:bg-neutral-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-              Close
-            </button>
-          </div>
-
-          <div className="border-b border-line p-3">
-            {searchBox}
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {results}
-          </div>
-        </div>
-      )}
+        {results}
+      </FloatingPanel>
     </div>
   );
 }

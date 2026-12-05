@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 ENVIRONMENT = "development"
-ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOWED_ORIGINS = "http://localhost:5173,https://moraya-frontend.moraya1902.workers.dev"
 
 [env.production]
 name = "moraya-api"
@@ -13,7 +13,7 @@ name = "moraya-api"
 [env.production.vars]
 ENVIRONMENT = "production"
 # Frontend URL(s), comma separated, no trailing slash
-ALLOWED_ORIGINS = "https://moraya.moraya1902.workers.dev"
+ALLOWED_ORIGINS = "https://moraya-frontend.moraya1902.workers.dev"
 
 [observability]
 enabled = true

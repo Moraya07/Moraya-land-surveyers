@@ -16,6 +16,7 @@ import { FormField } from '../../components/ui/fields/FormField';
 import { PasswordInput } from '../../components/ui/fields/PasswordInput';
 import { TextInput } from '../../components/ui/fields/TextInput';
 import { useT } from '../../i18n';
+import { destinationFor } from '../../lib/roleHome';
 
 const loginSchema = z.object({
   email: z.string().trim().email('validation.email'),
@@ -50,25 +51,6 @@ function isApiFailure(error: unknown): error is ApiFailure {
   );
 }
 
-function getRoleHome(role: string | undefined): string {
-  return role === 'WORKER' ? '/worker' : '/admin';
-}
-
-function getSafeDestination(search: string, role: string | undefined): string {
-  const requested = new URLSearchParams(search).get('next');
-
-  if (
-    requested &&
-    requested.startsWith('/') &&
-    !requested.startsWith('//') &&
-    requested !== '/login'
-  ) {
-    return requested;
-  }
-
-  return getRoleHome(role);
-}
-
 export function LoginPage() {
   const { status, user, login } = useAuth();
   const { t } = useT();
@@ -99,7 +81,7 @@ export function LoginPage() {
 
   useEffect(() => {
     if (status === 'authenticated' && user) {
-      navigate(getSafeDestination(location.search, user.role), { replace: true });
+      navigate(destinationFor(location.search, user.role), { replace: true });
     }
   }, [location.search, navigate, status, user]);
 

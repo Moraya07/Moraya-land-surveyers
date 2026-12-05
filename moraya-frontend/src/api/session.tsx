@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -80,6 +81,11 @@ export function SessionProvider({
 
   const [user, setUser] = useState<Me | null>(null);
 
+  // The refresh token this app instance knows about. If another tab,
+  // the browser or the installed app signs in as someone else, the stored
+  // token changes and this instance must reload to match it.
+  const knownRt = useRef<string | null>(null);
+
   const applyUserPreferences = useCallback(
     (me: Me) => {
       setLang(me.preferences.language);
@@ -91,6 +97,7 @@ export function SessionProvider({
   const becomeAnonymous = useCallback(
     (message?: string) => {
       setAccessToken(null);
+      knownRt.current = null;
       storage.removeItem('moraya.rt');
 
       setUser(null);
@@ -145,10 +152,12 @@ export function SessionProvider({
       get: () => storage.getItem('moraya.rt'),
 
       set: (token) => {
+        knownRt.current = token;
         storage.setItem('moraya.rt', token);
       },
 
       clear: () => {
+        knownRt.current = null;
         storage.removeItem('moraya.rt');
       },
     });
@@ -181,6 +190,7 @@ export function SessionProvider({
 
     async function initialize(): Promise<void> {
       const refreshToken = storage.getItem('moraya.rt');
+      knownRt.current = refreshToken;
 
       if (!refreshToken) {
         if (active) {
@@ -207,6 +217,8 @@ export function SessionProvider({
         }
 
         setAccessToken(refreshed.accessToken);
+
+        knownRt.current = refreshed.refreshToken;
 
         storage.setItem(
           'moraya.rt',
@@ -239,6 +251,39 @@ export function SessionProvider({
     };
   }, [applyUserPreferences]);
 
+  /*
+   * Same browser, same storage: another tab or the installed app can
+   * sign in as a different person. When the stored login changes,
+   * reload so this screen shows the account that is really signed in.
+   */
+  useEffect(() => {
+    function resync(): void {
+      if (storage.getItem('moraya.rt') !== knownRt.current) {
+        window.location.replace('/');
+      }
+    }
+
+    function onStorage(event: StorageEvent): void {
+      if (event.key === 'moraya.rt' || event.key === null) {
+        resync();
+      }
+    }
+
+    function onVisible(): void {
+      if (document.visibilityState === 'visible') {
+        resync();
+      }
+    }
+
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const login = useCallback(
     async (
       email: string,
@@ -253,7 +298,11 @@ export function SessionProvider({
           },
         );
 
+      // Start clean: nothing from a previous account may stay.
+      queryClient.clear();
+
       setAccessToken(result.accessToken);
+      knownRt.current = result.refreshToken;
 
       storage.setItem(
         'moraya.rt',

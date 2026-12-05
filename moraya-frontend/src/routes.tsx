@@ -11,11 +11,15 @@ import {
   Routes,
 } from 'react-router-dom';
 
+import { useLocation } from 'react-router-dom';
+
 import { useAuth } from './api/session';
+import { destinationFor, roleHome } from './lib/roleHome';
 
 import {
   RequireAuth,
   RequireAdmin,
+  RequireWorker,
   RequirePermission,
   RequireMainAdmin,
 } from './components/layout/Guards';
@@ -369,6 +373,7 @@ function Page({
 
 function LoginRoute() {
   const { status, user } = useAuth();
+  const location = useLocation();
 
   if (status === 'loading') {
     return <Splash />;
@@ -377,7 +382,7 @@ function LoginRoute() {
   if (status === 'authenticated' && user) {
     return (
       <Navigate
-        to={user.role === 'WORKER' ? '/worker' : '/admin'}
+        to={destinationFor(location.search, user.role)}
         replace
       />
     );
@@ -390,19 +395,34 @@ function LoginRoute() {
   );
 }
 
+/*
+ * "/" is the public landing page only for visitors.
+ * Anyone signed in goes straight to their own home.
+ */
+function HomeRoute() {
+  const { status, user } = useAuth();
+
+  if (status === 'loading') {
+    return <Splash />;
+  }
+
+  if (status === 'authenticated' && user) {
+    return <Navigate to={roleHome(user.role)} replace />;
+  }
+
+  return (
+    <Page>
+      <LandingPage />
+    </Page>
+  );
+}
+
 export function AppRoutes() {
   return (
     <Routes>
       {/* PUBLIC */}
 
-      <Route
-        path="/"
-        element={
-          <Page>
-            <LandingPage />
-          </Page>
-        }
-      />
+      <Route path="/" element={<HomeRoute />} />
 
       <Route path="/login" element={<LoginRoute />} />
 
@@ -703,6 +723,7 @@ export function AppRoutes() {
 
         {/* WORKER */}
 
+        <Route element={<RequireWorker />}>
         <Route path="/worker" element={<WorkerLayout />}>
           <Route
             index
@@ -773,6 +794,7 @@ export function AppRoutes() {
             path="change-password"
             element={<Page><ChangePasswordPage /></Page>}
           />
+        </Route>
         </Route>
       </Route>
 

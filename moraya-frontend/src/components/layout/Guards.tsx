@@ -10,6 +10,7 @@ import type { Permission } from '../../api/types';
 
 import { useAuth } from '../../api/session';
 import { NoAccessPage } from '../../pages/NoAccessPage';
+import { roleHome } from '../../lib/roleHome';
 import { Splash } from './Splash';
 
 export function RequireAuth() {
@@ -34,11 +35,25 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
+/*
+ * Wrong area for this account: go to the right home.
+ * No "permission denied" page for that.
+ */
 export function RequireAdmin() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
 
   if (!isAdmin) {
-    return <NoAccessPage />;
+    return <Navigate to={roleHome(user?.role)} replace />;
+  }
+
+  return <Outlet />;
+}
+
+export function RequireWorker() {
+  const { isWorker, user } = useAuth();
+
+  if (!isWorker) {
+    return <Navigate to={roleHome(user?.role)} replace />;
   }
 
   return <Outlet />;

@@ -13,6 +13,7 @@ import { Money } from '../../components/data/Money';
 import { Pagination } from '../../components/data/Pagination';
 import { SkeletonCards, ErrorState, EmptyState } from '../../components/data/States';
 import { SegmentedControl } from '../../components/ui/fields/SegmentedControl';
+import { ChipScroller } from '../../components/ui/fields/ChipScroller';
 import { TextInput } from '../../components/ui/fields/TextInput';
 import { DateInput } from '../../components/ui/fields/DateInput';
 
@@ -62,16 +63,14 @@ export function MyWorkPage() {
     <div className="mx-auto max-w-3xl lg:max-w-4xl space-y-4">
       <PageHeader title={t('wWork.title')} />
 
-      <div className="overflow-x-auto">
-        <div className="min-w-max">
+      <ChipScroller>
           <SegmentedControl
             value={params.status}
             onChange={(status) => setParams({ status, page: '1' })}
             options={options}
             className="app-chips"
           />
-        </div>
-      </div>
+        </ChipScroller>
 
       <button
         type="button"
@@ -95,11 +94,12 @@ export function MyWorkPage() {
           />
           <label className="block text-xs text-muted">
             {t('common.from')}
-            <DateInput value={params.from} onChange={(from) => setParams({ from })} />
+            <DateInput hint={t('picker.fromDate')} max={params.to || undefined} value={params.from} onChange={(from) => setParams({ from })} />
           </label>
           <label className="block text-xs text-muted">
             {t('common.to')}
             <DateInput
+              hint={t('picker.toDate')}
               value={params.to}
               onChange={(to) => setParams({ to })}
               min={params.from || undefined}

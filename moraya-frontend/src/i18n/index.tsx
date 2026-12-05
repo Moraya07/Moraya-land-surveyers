@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -70,19 +71,35 @@ function translate(
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(getInitialLanguage);
+  const [switching, setSwitching] = useState(false);
+  const langRef = useRef<Language>(lang);
 
   const setLang = useCallback((language: Language) => {
-    setLangState(language);
+    if (language === langRef.current) return;
 
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = language;
-    }
+    langRef.current = language;
 
     try {
       window.localStorage.setItem('moraya.lang', language);
     } catch {
       // Language remains active for the current session.
     }
+
+    // Show the spinner first, then do the heavy re-render, so the
+    // person sees that something is happening.
+    setSwitching(true);
+
+    window.setTimeout(() => {
+      setLangState(language);
+
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = language;
+      }
+
+      window.setTimeout(() => {
+        if (langRef.current === language) setSwitching(false);
+      }, 350);
+    }, 60);
   }, []);
 
   const t = useCallback(
@@ -92,7 +109,29 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return (
+    <I18nContext.Provider value={value}>
+      {children}
+
+      {switching && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 backdrop-blur-sm"
+        >
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-8 py-6 shadow-xl">
+            <div
+              aria-hidden="true"
+              className="h-9 w-9 animate-spin rounded-full border-[3px] border-line border-t-primary"
+            />
+            <p className="text-sm font-medium text-ink">
+              Changing language… / भाषा बदलत आहे…
+            </p>
+          </div>
+        </div>
+      )}
+    </I18nContext.Provider>
+  );
 }
 
 export function useT(): I18nContextValue {

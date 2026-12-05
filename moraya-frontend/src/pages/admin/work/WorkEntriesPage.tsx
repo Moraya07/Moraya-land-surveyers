@@ -276,6 +276,8 @@ export function WorkEntriesPage() {
 
         <div className="w-full sm:w-40">
           <DateInput
+            hint={t('picker.fromDate')}
+            max={params.to || undefined}
             value={params.from}
             onChange={(value) => setParams({ from: value })}
           />
@@ -283,6 +285,8 @@ export function WorkEntriesPage() {
 
         <div className="w-full sm:w-40">
           <DateInput
+            hint={t('picker.toDate')}
+            min={params.from || undefined}
             value={params.to}
             onChange={(value) => setParams({ to: value })}
           />

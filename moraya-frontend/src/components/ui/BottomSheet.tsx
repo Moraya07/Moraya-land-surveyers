@@ -1,3 +1,4 @@
+import { lockBodyScroll } from '../../lib/scrollLock';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -23,10 +24,9 @@ export function BottomSheet({
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
 
-    const previousOverflow = document.body.style.overflow;
+    const unlockScroll = lockBodyScroll();
     const previousFocus = document.activeElement as HTMLElement | null;
 
-    document.body.style.overflow = 'hidden';
     panelRef.current?.focus();
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -40,7 +40,7 @@ export function BottomSheet({
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       previousFocus?.focus();
     };
   }, [open, onClose]);

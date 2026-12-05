@@ -250,6 +250,7 @@ export function AuditLogsPage() {
         <label className="block w-full space-y-1 text-xs font-medium text-muted sm:w-40">
           {t('audit.from')}
           <DateInput
+            hint={t('picker.fromDate')}
             value={from}
             onChange={(value) => setFilter({ from: value })}
             max={to || undefined}
@@ -259,6 +260,7 @@ export function AuditLogsPage() {
         <label className="block w-full space-y-1 text-xs font-medium text-muted sm:w-40">
           {t('audit.to')}
           <DateInput
+            hint={t('picker.toDate')}
             value={to}
             onChange={(value) => setFilter({ to: value })}
             min={from || undefined}

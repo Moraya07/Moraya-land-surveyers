@@ -116,12 +116,13 @@ export function MyExpensesPage() {
 
           <label className="block text-xs text-muted">
             {t('common.from')}
-            <DateInput value={params.from} onChange={(from) => setParams({ from })} />
+            <DateInput hint={t('picker.fromDate')} max={params.to || undefined} value={params.from} onChange={(from) => setParams({ from })} />
           </label>
 
           <label className="block text-xs text-muted">
             {t('common.to')}
             <DateInput
+              hint={t('picker.toDate')}
               value={params.to}
               min={params.from || undefined}
               onChange={(to) => setParams({ to })}

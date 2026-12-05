@@ -1,3 +1,4 @@
+import { lockBodyScroll } from '../../../lib/scrollLock';
 import {
   useCallback,
   useEffect,
@@ -123,12 +124,7 @@ export function SearchSelect<T>({
       return;
     }
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
+    return lockBodyScroll();
   }, [open, isDesktop]);
 
   useEffect(() => {

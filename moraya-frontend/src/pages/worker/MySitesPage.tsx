@@ -12,6 +12,7 @@ import { StatusBadge } from '../../components/data/StatusBadge';
 import { Pagination } from '../../components/data/Pagination';
 import { EmptyState, ErrorState, SkeletonCards } from '../../components/data/States';
 import { SegmentedControl } from '../../components/ui/fields/SegmentedControl';
+import { ChipScroller } from '../../components/ui/fields/ChipScroller';
 import { TextInput } from '../../components/ui/fields/TextInput';
 
 interface WorkerSiteRow {
@@ -70,15 +71,14 @@ export function MySitesPage() {
         aria-label={t('wSites.searchPlaceholder')}
       />
 
-      <div className="overflow-x-auto">
-        <div className="min-w-max">
+      <ChipScroller>
           <SegmentedControl
             value={params.status}
             onChange={(status) => setParams({ status })}
             options={chips}
+            className="app-chips"
           />
-        </div>
-      </div>
+        </ChipScroller>
 
       {query.isLoading ? (
         <SkeletonCards />

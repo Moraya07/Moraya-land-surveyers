@@ -1,4 +1,5 @@
 
+import { lockBodyScroll } from '../../lib/scrollLock';
 import {
   useEffect,
   useId,
@@ -47,9 +48,7 @@ export function Dialog({
     }
 
     const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-
-    document.body.style.overflow = 'hidden';
+    const unlockScroll = lockBodyScroll();
 
     const focusTimer = window.setTimeout(() => {
       const first = panelRef.current?.querySelector<HTMLElement>(
@@ -106,7 +105,7 @@ export function Dialog({
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', onKeyDown);
 
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
 
       previousFocus?.focus();
     };

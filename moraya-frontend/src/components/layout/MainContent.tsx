@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+
+import { ensureBodyScrollable } from '../../lib/scrollLock';
 
 import { cn } from '../../lib/cn';
 
@@ -16,6 +19,11 @@ interface MainContentProps {
 export function MainContent({ breakpoint = 'lg' }: MainContentProps) {
   const { isStack } = useStackRoute();
   const { pathname } = useLocation();
+
+  // A new screen must always be scrollable.
+  useEffect(() => {
+    ensureBodyScrollable();
+  }, [pathname]);
 
   return (
     <main

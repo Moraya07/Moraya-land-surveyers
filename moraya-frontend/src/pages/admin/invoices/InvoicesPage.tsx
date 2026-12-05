@@ -101,8 +101,8 @@ export function InvoicesPage() {
           emptyText={t('invoices.noSites')}
           clearable
         />
-        <DateInput value={params.from} onChange={(from) => setParams({ from })} aria-label={t('common.from')} />
-        <DateInput value={params.to} onChange={(to) => setParams({ to })} aria-label={t('common.to')} />
+        <DateInput hint={t('picker.fromDate')} max={params.to || undefined} value={params.from} onChange={(from) => setParams({ from })} aria-label={t('common.from')} />
+        <DateInput hint={t('picker.toDate')} min={params.from || undefined} value={params.to} onChange={(to) => setParams({ to })} aria-label={t('common.to')} />
         <Select value={params.sort} onChange={(sort) => setParams({ sort })} options={[
           { value: 'invoiceDate:desc', label: t('invoices.sortNewest') },
           { value: 'invoiceNo:desc', label: t('invoices.sortNumber') },

@@ -1,5 +1,5 @@
 import { MobileFilters } from '../../../components/data/MobileFilters';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type SyntheticEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
@@ -7,7 +7,10 @@ import { api } from '../../../api/client';
 import { invalidate } from '../../../api/invalidate';
 import type { ListMeta, SiteDto, WorkEntryListItem } from '../../../api/types';
 import { DateText } from '../../../components/data/DateText';
-import { EmptyState, ErrorState, SkeletonCards } from '../../../components/data/States';
+import {
+  ResponsiveList,
+  type ResponsiveColumn,
+} from '../../../components/data/ResponsiveList';
 import { Money } from '../../../components/data/Money';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Pagination } from '../../../components/data/Pagination';
@@ -233,6 +236,237 @@ export function ApprovalsPage() {
     (row) => row.canVerify,
   ).length;
 
+  const stop = (event: SyntheticEvent) => event.stopPropagation();
+
+  function renderCheckbox(entry: QueueItem) {
+    if (!selectMode || !entry.canVerify) return null;
+
+    const isSelected = selectedIds.includes(entry.id);
+    const atLimit = selectedIds.length >= 10 && !isSelected;
+
+    return (
+      <div onClick={stop} onKeyDown={stop}>
+        <Checkbox
+          checked={isSelected}
+          onChange={(checked) => toggleSelected(entry.id, checked)}
+          disabled={atLimit}
+          label=""
+        />
+      </div>
+    );
+  }
+
+  function renderActions(entry: QueueItem, align: 'start' | 'end') {
+    return (
+      <div
+        onClick={stop}
+        onKeyDown={stop}
+        className={`flex flex-wrap gap-2 ${
+          align === 'end' ? 'justify-end' : ''
+        }`}
+      >
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => navigate(`/admin/work/${entry.id}`)}
+        >
+          {t('approvals.view')}
+        </Button>
+
+        <Button
+          size="sm"
+          disabled={!entry.canVerify}
+          onClick={() => beginAction(entry, 'approve')}
+        >
+          {t('approvals.approve')}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!entry.canVerify}
+          onClick={() => beginAction(entry, 'request-changes')}
+        >
+          {t('approvals.requestChanges')}
+        </Button>
+
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={!entry.canVerify}
+          onClick={() => beginAction(entry, 'reject')}
+        >
+          {t('approvals.reject')}
+        </Button>
+      </div>
+    );
+  }
+
+  const ownBadge = (
+    <span className="inline-flex rounded-full bg-neutral-soft px-2.5 py-1 text-xs font-medium text-muted">
+      {t('approvals.own')}
+    </span>
+  );
+
+  const columns: ResponsiveColumn<QueueItem>[] = [
+    ...(selectMode
+      ? [
+          {
+            key: 'select',
+            header: '',
+            minWidth: 48,
+            render: (entry: QueueItem) => renderCheckbox(entry),
+          },
+        ]
+      : []),
+    {
+      key: 'employee',
+      header: t('common.employee'),
+      minWidth: 180,
+      wrap: true,
+      render: (entry) => (
+        <div className="min-w-0">
+          <p className="font-semibold text-ink">{entry.surveyor.name}</p>
+          <p className="text-xs text-muted">
+            {entry.surveyor.employeeCode} · {entry.entryNo}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'site',
+      header: t('common.site'),
+      minWidth: 180,
+      wrap: true,
+      render: (entry) => (
+        <div className="min-w-0">
+          <p className="font-medium text-ink">{entry.site.name}</p>
+          <p className="text-xs text-muted">{entry.site.clientName}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'when',
+      header: t('approvals.dateTime'),
+      minWidth: 170,
+      render: (entry) => (
+        <div>
+          <DateText value={`${entry.workDate}T${entry.workTime}`} withTime />
+          <p className="text-xs text-muted">
+            {t('approvals.submitted')}:{' '}
+            <DateText value={entry.submittedAt} withTime />
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'assistant',
+      header: t('approvals.assistant'),
+      minWidth: 120,
+      render: (entry) => entry.assistant?.name ?? '—',
+    },
+    {
+      key: 'expense',
+      header: t('approvals.expense'),
+      minWidth: 130,
+      render: (entry) => (
+        <div>
+          <Money paise={entry.expense?.amountPaise} />
+          {entry.expense && (
+            <p className="text-xs text-muted">
+              {t(`category.${entry.expense.category}`)}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: t('common.status'),
+      minWidth: 140,
+      render: (entry) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge kind="verification" status={entry.status} />
+          {!entry.canVerify && ownBadge}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: t('common.actions'),
+      align: 'right',
+      minWidth: 250,
+      wrap: true,
+      render: (entry) => renderActions(entry, 'end'),
+    },
+  ];
+
+  function renderCard(entry: QueueItem) {
+    return (
+      <div className="flex items-start gap-3">
+        {renderCheckbox(entry) && (
+          <div className="pt-1">{renderCheckbox(entry)}</div>
+        )}
+
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-semibold text-ink">{entry.surveyor.name}</p>
+              <p className="text-xs text-muted">
+                {entry.surveyor.employeeCode} · {entry.entryNo}
+              </p>
+            </div>
+
+            <StatusBadge kind="verification" status={entry.status} />
+          </div>
+
+          <div>
+            <p className="font-medium text-ink">{entry.site.name}</p>
+            <p className="text-xs text-muted">{entry.site.clientName}</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 text-sm">
+            <p>
+              <span className="text-muted">{t('approvals.dateTime')}: </span>
+              <DateText
+                value={`${entry.workDate}T${entry.workTime}`}
+                withTime
+              />
+            </p>
+
+            <p>
+              <span className="text-muted">{t('approvals.assistant')}: </span>
+              {entry.assistant?.name ?? '—'}
+            </p>
+
+            <p>
+              <span className="text-muted">{t('approvals.expense')}: </span>
+              <Money paise={entry.expense?.amountPaise} />
+              {entry.expense
+                ? ` · ${t(`category.${entry.expense.category}`)}`
+                : ''}
+            </p>
+
+            <p>
+              <span className="text-muted">{t('approvals.submitted')}: </span>
+              <DateText value={entry.submittedAt} withTime />
+            </p>
+          </div>
+
+          {entry.remarks && (
+            <p className="line-clamp-2 text-sm text-muted">{entry.remarks}</p>
+          )}
+
+          {!entry.canVerify && <div>{ownBadge}</div>}
+
+          <div className="border-t border-line pt-3">
+            {renderActions(entry, 'start')}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-24">
       <PageHeader
@@ -288,6 +522,8 @@ export function ApprovalsPage() {
 
         <div className="w-full sm:w-40">
           <DateInput
+            hint={t('picker.fromDate')}
+            max={params.to || undefined}
             value={params.from}
             onChange={(value) => setParams({ from: value })}
           />
@@ -295,6 +531,8 @@ export function ApprovalsPage() {
 
         <div className="w-full sm:w-40">
           <DateInput
+            hint={t('picker.toDate')}
+            min={params.from || undefined}
             value={params.to}
             onChange={(value) => setParams({ to: value })}
           />
@@ -317,168 +555,21 @@ export function ApprovalsPage() {
       </div>
       </MobileFilters>
 
-      {queueQuery.isPending ? (
-        <div className="mx-auto w-full max-w-[760px]">
-          <SkeletonCards count={5} />
-        </div>
-      ) : queueQuery.error ? (
-        <ErrorState
-          error={queueQuery.error}
-          onRetry={() => void queueQuery.refetch()}
-        />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t('approvals.empty')} />
-      ) : (
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
-          {rows.map((entry) => {
-            const isSelected = selectedIds.includes(entry.id);
-            const atLimit = selectedIds.length >= 10 && !isSelected;
-
-            return (
-              <article
-                key={entry.id}
-                className="rounded-lg border border-line bg-surface p-4 shadow-sm"
-              >
-                <div className="flex items-start gap-3">
-                  {selectMode && entry.canVerify && (
-                    <div className="pt-1">
-                      <Checkbox
-                        checked={isSelected}
-                        onChange={(checked) =>
-                          toggleSelected(entry.id, checked)
-                        }
-                        disabled={atLimit && !isSelected}
-                        label=""
-                      />
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-ink">
-                          {entry.surveyor.name}
-                        </p>
-                        <p className="text-xs text-muted">
-                          {entry.surveyor.employeeCode} · {entry.entryNo}
-                        </p>
-                      </div>
-
-                      <StatusBadge
-                        kind="verification"
-                        status={entry.status}
-                      />
-                    </div>
-
-                    <div>
-                      <p className="font-medium text-ink">
-                        {entry.site.name}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {entry.site.clientName}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-                      <p>
-                        <span className="text-muted">
-                          {t('approvals.dateTime')}:{' '}
-                        </span>
-                        <DateText
-                          value={`${entry.workDate}T${entry.workTime}`}
-                          withTime
-                        />
-                      </p>
-
-                      <p>
-                        <span className="text-muted">
-                          {t('approvals.assistant')}:{' '}
-                        </span>
-                        {entry.assistant?.name ?? '—'}
-                      </p>
-
-                      <p>
-                        <span className="text-muted">
-                          {t('approvals.expense')}:{' '}
-                        </span>
-                        <Money paise={entry.expense?.amountPaise} />
-                        {entry.expense
-                          ? ` · ${t(`category.${entry.expense.category}`)}`
-                          : ''}
-                      </p>
-
-                      <p>
-                        <span className="text-muted">
-                          {t('approvals.submitted')}:{' '}
-                        </span>
-                        <DateText value={entry.submittedAt} withTime />
-                      </p>
-                    </div>
-
-                    {entry.remarks && (
-                      <p className="line-clamp-2 text-sm text-muted">
-                        {entry.remarks}
-                      </p>
-                    )}
-
-                    {!entry.canVerify && (
-                      <div>
-                        <span className="inline-flex rounded-full bg-neutral-soft px-2.5 py-1 text-xs font-medium text-muted">
-                          {t('approvals.own')}
-                        </span>
-                      </div>
-                    )}
-
-                    {selectMode && atLimit && (
-                      <p className="text-xs text-muted">
-                        {t('approvals.limit')}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => navigate(`/admin/work/${entry.id}`)}
-                      >
-                        {t('approvals.view')}
-                      </Button>
-
-                      <Button
-                        size="sm"
-                        disabled={!entry.canVerify}
-                        onClick={() => beginAction(entry, 'approve')}
-                      >
-                        {t('approvals.approve')}
-                      </Button>
-
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={!entry.canVerify}
-                        onClick={() =>
-                          beginAction(entry, 'request-changes')
-                        }
-                      >
-                        {t('approvals.requestChanges')}
-                      </Button>
-
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={!entry.canVerify}
-                        onClick={() => beginAction(entry, 'reject')}
-                      >
-                        {t('approvals.reject')}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+      {selectMode && (
+        <p className="text-xs text-muted">{t('approvals.limit')}</p>
       )}
+
+      <ResponsiveList
+        rows={rows}
+        getKey={(entry) => entry.id}
+        columns={columns}
+        renderCard={renderCard}
+        onRowClick={(entry) => navigate(`/admin/work/${entry.id}`)}
+        loading={queueQuery.isPending}
+        error={queueQuery.error}
+        onRetry={() => void queueQuery.refetch()}
+        empty={{ title: t('approvals.empty') }}
+      />
 
       {queueQuery.data && (
         <Pagination

@@ -528,6 +528,8 @@ export function SiteDetailsPage() {
               />
             </div>
             <DateInput
+              hint={t('picker.fromDate')}
+              max={to || undefined}
               value={from}
               onChange={(value) => {
                 setFrom(value);
@@ -535,6 +537,8 @@ export function SiteDetailsPage() {
               }}
             />
             <DateInput
+              hint={t('picker.toDate')}
+              min={from || undefined}
               value={to}
               onChange={(value) => {
                 setTo(value);

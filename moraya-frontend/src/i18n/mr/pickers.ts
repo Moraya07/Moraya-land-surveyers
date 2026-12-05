@@ -1,0 +1,27 @@
+const pickers = {
+  'picker.select': 'निवडा',
+  'picker.selectDate': 'तारीख निवडा',
+  'picker.selectMonth': 'महिना निवडा',
+  'picker.fromDate': 'पासूनची तारीख',
+  'picker.toDate': 'पर्यंतची तारीख',
+  'picker.fromMonth': 'पासूनचा महिना',
+  'picker.toMonth': 'पर्यंतचा महिना',
+  'picker.today': 'आज',
+  'picker.thisMonth': 'हा महिना',
+  'picker.clear': 'पुसा',
+  'picker.prevMonth': 'मागील महिना',
+  'picker.nextMonth': 'पुढील महिना',
+  'picker.prevYear': 'मागील वर्ष',
+  'picker.nextYear': 'पुढील वर्ष',
+  'picker.prevYears': 'आधीची वर्षे',
+  'picker.nextYears': 'नंतरची वर्षे',
+  'picker.chooseMonthYear': 'महिना आणि वर्ष निवडा',
+  'picker.chooseYear': 'वर्ष निवडा',
+  'picker.noFuture': 'भविष्यातील तारखा चालणार नाहीत.',
+  'picker.noFutureMonth': 'भविष्यातील महिने चालणार नाहीत.',
+  'picker.latest': 'जास्तीत जास्त: {date}',
+  'picker.earliest': 'सर्वात आधीची: {date}',
+  'picker.between': 'परवानगी: {from} ते {to}',
+};
+
+export default pickers;

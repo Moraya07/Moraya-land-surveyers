@@ -232,6 +232,8 @@ export function SalaryPage() {
         />
 
         <MonthInput
+          hint={t('picker.fromMonth')}
+          max={params.toMonth || undefined}
           value={params.fromMonth}
           onChange={(fromMonth) =>
             setParams({ fromMonth })
@@ -240,6 +242,8 @@ export function SalaryPage() {
         />
 
         <MonthInput
+          hint={t('picker.toMonth')}
+          min={params.fromMonth || undefined}
           value={params.toMonth}
           onChange={(toMonth) =>
             setParams({ toMonth })

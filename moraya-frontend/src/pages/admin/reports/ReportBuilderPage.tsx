@@ -381,6 +381,8 @@ export function ReportBuilderPage() {
                 <label className="block space-y-1 text-sm font-medium">
                   {t('reportBuilder.from')}
                   <DateInput
+                    hint={t('picker.fromDate')}
+                    max={to || undefined}
                     value={from}
                     onChange={setFrom}
                     invalid={!from || Boolean(to && from > to)}
@@ -390,6 +392,7 @@ export function ReportBuilderPage() {
                 <label className="block space-y-1 text-sm font-medium">
                   {t('reportBuilder.to')}
                   <DateInput
+                    hint={t('picker.toDate')}
                     value={to}
                     onChange={setTo}
                     min={from || undefined}

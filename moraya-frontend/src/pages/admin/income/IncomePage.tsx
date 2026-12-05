@@ -261,12 +261,16 @@ export function IncomePage() {
         />
 
         <DateInput
+          hint={t('picker.fromDate')}
+          max={params.to || undefined}
           value={params.from}
           onChange={(from) => setParams({ from })}
           aria-label={t('common.from')}
         />
 
         <DateInput
+          hint={t('picker.toDate')}
+          min={params.from || undefined}
           value={params.to}
           onChange={(to) => setParams({ to })}
           aria-label={t('common.to')}

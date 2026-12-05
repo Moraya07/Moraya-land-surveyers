@@ -1,0 +1,27 @@
+const pickers = {
+  'picker.select': 'Select',
+  'picker.selectDate': 'Select date',
+  'picker.selectMonth': 'Select month',
+  'picker.fromDate': 'From date',
+  'picker.toDate': 'To date',
+  'picker.fromMonth': 'From month',
+  'picker.toMonth': 'To month',
+  'picker.today': 'Today',
+  'picker.thisMonth': 'This month',
+  'picker.clear': 'Clear',
+  'picker.prevMonth': 'Previous month',
+  'picker.nextMonth': 'Next month',
+  'picker.prevYear': 'Previous year',
+  'picker.nextYear': 'Next year',
+  'picker.prevYears': 'Earlier years',
+  'picker.nextYears': 'Later years',
+  'picker.chooseMonthYear': 'Choose month and year',
+  'picker.chooseYear': 'Choose year',
+  'picker.noFuture': 'Future dates are not allowed.',
+  'picker.noFutureMonth': 'Future months are not allowed.',
+  'picker.latest': 'Latest allowed: {date}',
+  'picker.earliest': 'Earliest allowed: {date}',
+  'picker.between': 'Allowed: {from} to {to}',
+};
+
+export default pickers;

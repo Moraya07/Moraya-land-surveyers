@@ -14,7 +14,7 @@ import type {
   WorkEntryListItem,
 } from '../../../api/types';
 import { useAuth } from '../../../api/session';
-import { Avatar } from '../../../components/Avatar';
+import { Avatar } from '../../../components/data/Avatar';
 import { DateText } from '../../../components/data/DateText';
 import { KeyValueList } from '../../../components/data/KeyValueList';
 import { PageHeader } from '../../../components/data/PageHeader';
@@ -668,7 +668,7 @@ export function EmployeeDetailsPage() {
 
       <Section>
         <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={employee.name} size={64} />
+          <Avatar name={employee.name} employeeId={employee.id} photoVersion={employee.photoUpdatedAt} size={64} />
           <div className="min-w-0 flex-1">
             <h2 className="break-words text-lg font-semibold text-ink">{employee.name}</h2>
             <p className="mt-1 text-sm text-muted">{employee.employeeCode}</p>

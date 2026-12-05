@@ -153,7 +153,12 @@ const common = {
   'validation.date': 'Enter a valid date.',
   'validation.futureDate': 'Date cannot be in the future.',
   'validation.password': 'Password does not meet the requirements.',
-  'validation.passwordMatch': 'Passwords do not match.'
+  'validation.passwordMatch': 'Passwords do not match.',
+  'common.system': 'System',
+  'errors.RATE_LIMITED': 'Too many attempts. Please wait a minute and try again.',
+  'errors.CONFIG': 'The app is not connected to its server. Please contact your administrator.',
+  'errors.RESET_LINK_INVALID': 'This reset link is invalid or has expired. Please request a new one.',
+  'errors.PHOTO_TOO_LARGE': 'The photo is too large. Choose a smaller one.',
 };
 
 export default common;

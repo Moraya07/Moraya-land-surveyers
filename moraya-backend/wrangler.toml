@@ -15,5 +15,32 @@ ENVIRONMENT = "production"
 # Frontend URL(s), comma separated, no trailing slash
 ALLOWED_ORIGINS = "https://moraya-frontend.moraya1902.workers.dev"
 
+# Login / password-reset rate limits. Bindings are not inherited by
+# [env.production], so they are repeated there.
+# Per IP: 30 requests per minute. Per account (email): 10 per minute.
+[[unsafe.bindings]]
+name = "AUTH_IP_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[[unsafe.bindings]]
+name = "AUTH_ACCOUNT_LIMITER"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[[env.production.unsafe.bindings]]
+name = "AUTH_IP_LIMITER"
+type = "ratelimit"
+namespace_id = "2001"
+simple = { limit = 30, period = 60 }
+
+[[env.production.unsafe.bindings]]
+name = "AUTH_ACCOUNT_LIMITER"
+type = "ratelimit"
+namespace_id = "2002"
+simple = { limit = 10, period = 60 }
+
 [observability]
 enabled = true

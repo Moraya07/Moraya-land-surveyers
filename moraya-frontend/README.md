@@ -1,4 +1,3 @@
-
 # Moraya Land Surveyors
 
 Moraya is a Progressive Web App for employee, site, daily work, expense, income,
@@ -117,3 +116,10 @@ not as committed variables.
 - Keep service-role keys and all backend secrets inside Worker environment secrets.
 - Do not commit `.env`, `.dev.vars`, credentials or production data.
 - Financial amounts are represented as integer paise in API requests and responses.
+
+
+## Production build note
+
+`VITE_API_BASE_URL` must be set when building for production. Without it the
+app shows a clear "not connected to its server" error instead of calling `/api`
+on the static host.

@@ -13,4 +13,12 @@ export default {
   'profile.language': 'Language',
   'profile.theme': 'Theme',
   'profile.noPermissions': 'No permissions have been assigned.',
+  'profile.photo.change': 'Change photo',
+  'profile.photo.add': 'Add photo',
+  'profile.photo.remove': 'Remove photo',
+  'profile.photo.updated': 'Profile photo updated.',
+  'profile.photo.removed': 'Profile photo removed.',
+  'profile.photo.invalidType': 'Choose a JPEG, PNG or WebP image.',
+  'profile.photo.unreadable': 'That image could not be read. Try another one.',
+  'profile.photo.hint': 'JPEG, PNG or WebP. The photo is resized automatically.',
 };

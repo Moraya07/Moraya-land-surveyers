@@ -4,6 +4,7 @@ import { getAdminClient, getAnonClient } from '../../lib/supabase';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import {
+  findEmployeeByUserId,
   loadActiveEmployeeForUser,
   getEmployeeProfile,
   updateEmployeePreferences,
@@ -14,6 +15,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   RefreshInput,
+  ResetPasswordInput,
   UpdatePreferencesInput,
 } from './schemas';
 
@@ -112,11 +114,46 @@ export async function logout(
     throw AppError.unauthenticated();
   }
 
-  const { error } = await db.auth.admin.signOut(token, 'global');
+  // 'local' ends only this device's session. 'global' would also sign the
+  // same account out of every other phone and browser.
+  const { error } = await db.auth.admin.signOut(token, 'local');
 
   if (error) {
     throw AppError.internal();
   }
+}
+
+function allowedOrigins(env: Env): string[] {
+  return (env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter((origin) => origin.length > 0);
+}
+
+/**
+ * Where the reset email link should land. Only an allowed frontend origin
+ * is ever used, so a caller cannot point the link at another site.
+ */
+export function resolveResetRedirect(
+  env: Env,
+  requested: string | undefined,
+): string | undefined {
+  const origins = allowedOrigins(env);
+  let origin = origins[0];
+
+  if (requested) {
+    try {
+      const requestedOrigin = new URL(requested).origin;
+
+      if (origins.includes(requestedOrigin)) {
+        origin = requestedOrigin;
+      }
+    } catch {
+      // Ignore a malformed URL and use the default origin.
+    }
+  }
+
+  return origin ? `${origin}/reset-password` : undefined;
 }
 
 export async function forgotPassword(
@@ -124,15 +161,113 @@ export async function forgotPassword(
   input: ForgotPasswordInput,
 ): Promise<{ message: string }> {
   const anon = getAnonClient(env);
+  const redirectTo = resolveResetRedirect(env, input.redirectTo);
 
   try {
-    await anon.auth.resetPasswordForEmail(input.email);
+    await anon.auth.resetPasswordForEmail(
+      input.email,
+      redirectTo ? { redirectTo } : undefined,
+    );
   } catch {
     // Always return the same response to prevent account discovery.
   }
 
   return {
     message: 'If this email is registered, a reset link has been sent.',
+  };
+}
+
+const RESET_LINK_INVALID_MESSAGE =
+  'This reset link is invalid or has expired. Please request a new one.';
+
+/**
+ * A reset link signs the person in with a short-lived "recovery" session.
+ * A normal password sign-in token must not be usable here, because it
+ * would let someone change a password without knowing the old one.
+ */
+function isPasswordOnlySession(accessToken: string): boolean {
+  try {
+    const payload = accessToken.split('.')[1];
+
+    if (!payload) return false;
+
+    const json = atob(
+      payload.replace(/-/g, '+').replace(/_/g, '/'),
+    );
+
+    const claims = JSON.parse(json) as {
+      amr?: Array<{ method?: string }>;
+    };
+
+    if (!Array.isArray(claims.amr) || claims.amr.length === 0) {
+      return false;
+    }
+
+    return claims.amr.every(
+      (entry) =>
+        entry.method === 'password' ||
+        entry.method === 'token_refresh',
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function resetPassword(
+  env: Env,
+  input: ResetPasswordInput,
+): Promise<{ message: string }> {
+  const admin = getAdminClient(env);
+
+  if (isPasswordOnlySession(input.accessToken)) {
+    throw AppError.badRequest(RESET_LINK_INVALID_MESSAGE);
+  }
+
+  const { data, error } = await admin.auth.getUser(input.accessToken);
+
+  if (error || !data.user) {
+    throw new AppError(
+      'RESET_LINK_INVALID',
+      400,
+      RESET_LINK_INVALID_MESSAGE,
+    );
+  }
+
+  const { error: updateError } = await admin.auth.admin.updateUserById(
+    data.user.id,
+    { password: input.newPassword },
+  );
+
+  if (updateError) {
+    throw AppError.internal();
+  }
+
+  // The reset ends every existing session for this account, including
+  // the temporary one created by the link.
+  try {
+    await admin.auth.admin.signOut(input.accessToken, 'global');
+  } catch {
+    // The password is already changed; ignore sign-out failures.
+  }
+
+  try {
+    const employee = await findEmployeeByUserId(admin, data.user.id);
+
+    if (employee) {
+      await writeAudit(admin, {
+        actorId: employee.id,
+        action: 'PASSWORD_RESET',
+        entityType: 'AUTH',
+        entityId: employee.id,
+        summary: `${employee.name} reset their password`,
+      });
+    }
+  } catch {
+    // Auditing must not undo a successful reset.
+  }
+
+  return {
+    message: 'Password updated. You can now sign in.',
   };
 }
 

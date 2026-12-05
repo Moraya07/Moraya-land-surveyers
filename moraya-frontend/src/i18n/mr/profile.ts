@@ -13,4 +13,12 @@ export default {
   'profile.language': 'भाषा',
   'profile.theme': 'थीम',
   'profile.noPermissions': 'कोणतेही अधिकार दिलेले नाहीत.',
+  'profile.photo.change': 'फोटो बदला',
+  'profile.photo.add': 'फोटो जोडा',
+  'profile.photo.remove': 'फोटो काढा',
+  'profile.photo.updated': 'प्रोफाइल फोटो बदलला.',
+  'profile.photo.removed': 'प्रोफाइल फोटो काढला.',
+  'profile.photo.invalidType': 'JPEG, PNG किंवा WebP प्रतिमा निवडा.',
+  'profile.photo.unreadable': 'ही प्रतिमा वाचता आली नाही. दुसरी निवडा.',
+  'profile.photo.hint': 'JPEG, PNG किंवा WebP. फोटो आपोआप लहान केला जाईल.',
 };

@@ -12,6 +12,8 @@ import { useNavigate } from 'react-router-dom';
 
 import { queryClient } from './queryClient';
 
+import { ApiError } from './errors';
+
 import {
   api,
   setAccessToken,
@@ -66,6 +68,40 @@ interface AuthContextValue {
 const AuthContext =
   createContext<AuthContextValue | null>(null);
 
+/*
+ * The last known profile is kept so the app can open without a network
+ * connection. It holds no secrets and is only used until the server
+ * confirms the session again.
+ */
+function readCachedMe(): Me | null {
+  const raw = storage.getItem('moraya.me');
+
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      typeof (parsed as Me).employeeId === 'string' &&
+      typeof (parsed as Me).role === 'string' &&
+      Array.isArray((parsed as Me).permissions) &&
+      typeof (parsed as Me).preferences === 'object'
+    ) {
+      return parsed as Me;
+    }
+  } catch {
+    // Ignore a damaged cache.
+  }
+
+  return null;
+}
+
+function writeCachedMe(me: Me): void {
+  storage.setItem('moraya.me', JSON.stringify(me));
+}
+
 export function SessionProvider({
   children,
 }: {
@@ -81,10 +117,16 @@ export function SessionProvider({
 
   const [user, setUser] = useState<Me | null>(null);
 
-  // The refresh token this app instance knows about. If another tab,
-  // the browser or the installed app signs in as someone else, the stored
-  // token changes and this instance must reload to match it.
-  const knownRt = useRef<string | null>(null);
+  // The account this app instance is showing. Refresh tokens rotate for the
+  // same account, so they cannot identify it. If another tab or the installed
+  // app signs in as someone else, or signs out, this instance reloads.
+  const knownUserId = useRef<string | null>(null);
+
+  // True while the saved login has not yet been confirmed by the server
+  // (the app opened offline). It is retried when the connection returns.
+  const pendingRestore = useRef(false);
+
+  const mounted = useRef(true);
 
   const applyUserPreferences = useCallback(
     (me: Me) => {
@@ -96,9 +138,11 @@ export function SessionProvider({
 
   const becomeAnonymous = useCallback(
     (message?: string) => {
+      knownUserId.current = null;
+      pendingRestore.current = false;
       setAccessToken(null);
-      knownRt.current = null;
       storage.removeItem('moraya.rt');
+      storage.removeItem('moraya.me');
 
       setUser(null);
       setStatus('anonymous');
@@ -120,18 +164,29 @@ export function SessionProvider({
     [],
   );
 
+  const acceptUser = useCallback(
+    (me: Me) => {
+      knownUserId.current = me.employeeId;
+      writeCachedMe(me);
+
+      setUser(me);
+      setStatus('authenticated');
+
+      applyUserPreferences(me);
+    },
+    [applyUserPreferences],
+  );
+
   const refreshMe = useCallback(async () => {
     const me = await api.get<Me>('/me');
 
-    setUser(me);
-    setStatus('authenticated');
-
-    applyUserPreferences(me);
-  }, [applyUserPreferences]);
+    acceptUser(me);
+  }, [acceptUser]);
 
   const logout = useCallback(async () => {
     try {
-      await api.post<null>('/auth/logout', {});
+      // Silent: choosing to sign out must never show "please sign in again".
+      await api.post<null>('/auth/logout', {}, { silent: true });
     } catch {
       // Clear the local session even if the server is unavailable.
     }
@@ -152,12 +207,10 @@ export function SessionProvider({
       get: () => storage.getItem('moraya.rt'),
 
       set: (token) => {
-        knownRt.current = token;
         storage.setItem('moraya.rt', token);
       },
 
       clear: () => {
-        knownRt.current = null;
         storage.removeItem('moraya.rt');
       },
     });
@@ -176,95 +229,160 @@ export function SessionProvider({
   }, [becomeAnonymous, navigate]);
 
   /*
-   * Restore the session when the application starts.
+   * Restore the session.
    *
-   * If a refresh token exists:
-   * 1. POST /auth/refresh
-   * 2. Store the new access and refresh tokens
-   * 3. GET /me
+   * 1. POST /auth/refresh with the saved refresh token
+   * 2. GET /me
    *
-   * Otherwise, start as anonymous.
+   * Only a clear rejection (401 or 403) removes the saved login. A network
+   * error or server problem keeps it, so opening the app offline does not
+   * sign anyone out; the last known profile is shown until the connection
+   * returns.
    */
-  useEffect(() => {
-    let active = true;
+  const restore = useCallback(async (): Promise<void> => {
+    const refreshToken = storage.getItem('moraya.rt');
 
-    async function initialize(): Promise<void> {
-      const refreshToken = storage.getItem('moraya.rt');
-      knownRt.current = refreshToken;
+    if (!refreshToken) {
+      pendingRestore.current = false;
 
-      if (!refreshToken) {
-        if (active) {
-          setStatus('anonymous');
-        }
+      if (mounted.current) {
+        setStatus('anonymous');
+      }
+
+      return;
+    }
+
+    try {
+      const refreshed = await api.post<RefreshResponse>(
+        '/auth/refresh',
+        { refreshToken },
+      );
+
+      if (!refreshed.accessToken || !refreshed.refreshToken) {
+        throw new ApiError({
+          status: 401,
+          code: 'UNAUTHENTICATED',
+          message: 'Invalid refresh response.',
+        });
+      }
+
+      setAccessToken(refreshed.accessToken);
+      storage.setItem('moraya.rt', refreshed.refreshToken);
+
+      const me = await api.get<Me>('/me');
+
+      if (!mounted.current) return;
+
+      const wasPending = pendingRestore.current;
+      pendingRestore.current = false;
+
+      acceptUser(me);
+
+      if (wasPending) {
+        void queryClient.invalidateQueries();
+      }
+    } catch (error: unknown) {
+      if (!mounted.current) return;
+
+      const rejected =
+        error instanceof ApiError &&
+        (error.status === 401 || error.status === 403);
+
+      if (rejected) {
+        pendingRestore.current = false;
+        knownUserId.current = null;
+
+        setAccessToken(null);
+        storage.removeItem('moraya.rt');
+        storage.removeItem('moraya.me');
+
+        setUser(null);
+        setStatus('anonymous');
 
         return;
       }
 
-      try {
-        const refreshed =
-          await api.post<RefreshResponse>(
-            '/auth/refresh',
-            { refreshToken },
-          );
+      // Offline or the server is having trouble: keep the saved login.
+      pendingRestore.current = true;
 
-        if (
-          !refreshed.accessToken ||
-          !refreshed.refreshToken
-        ) {
-          throw new Error(
-            'Invalid refresh response.',
-          );
-        }
+      const cached = readCachedMe();
 
-        setAccessToken(refreshed.accessToken);
-
-        knownRt.current = refreshed.refreshToken;
-
-        storage.setItem(
-          'moraya.rt',
-          refreshed.refreshToken,
-        );
-
-        const me = await api.get<Me>('/me');
-
-        if (!active) return;
-
-        setUser(me);
+      if (cached) {
+        knownUserId.current = cached.employeeId;
+        setUser(cached);
         setStatus('authenticated');
-
-        applyUserPreferences(me);
-      } catch {
-        if (!active) return;
-
-        setAccessToken(null);
-        storage.removeItem('moraya.rt');
-
-        setUser(null);
+        applyUserPreferences(cached);
+      } else {
         setStatus('anonymous');
       }
     }
+  }, [acceptUser, applyUserPreferences]);
 
-    void initialize();
+  useEffect(() => {
+    mounted.current = true;
+
+    void restore();
 
     return () => {
-      active = false;
+      mounted.current = false;
     };
-  }, [applyUserPreferences]);
+  }, [restore]);
 
   /*
-   * Same browser, same storage: another tab or the installed app can
-   * sign in as a different person. When the stored login changes,
-   * reload so this screen shows the account that is really signed in.
+   * Retry confirming the saved login when the connection comes back.
+   */
+  useEffect(() => {
+    function retry(): void {
+      if (pendingRestore.current) {
+        void restore();
+      }
+    }
+
+    function onVisible(): void {
+      if (document.visibilityState === 'visible') {
+        retry();
+      }
+    }
+
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [restore]);
+
+  /*
+   * Same browser, same storage: another tab or the installed app can sign in
+   * as a different person, or sign out. Reload only in those cases. A plain
+   * refresh-token rotation for the same account must not reload this tab,
+   * because that could discard a form the person is filling in.
    */
   useEffect(() => {
     function resync(): void {
-      if (storage.getItem('moraya.rt') !== knownRt.current) {
+      const current = knownUserId.current;
+
+      if (!current) return;
+
+      if (!storage.getItem('moraya.rt')) {
+        window.location.replace('/');
+        return;
+      }
+
+      const stored = readCachedMe();
+
+      if (stored && stored.employeeId !== current) {
         window.location.replace('/');
       }
     }
 
     function onStorage(event: StorageEvent): void {
-      if (event.key === 'moraya.rt' || event.key === null) {
+      if (
+        event.key === 'moraya.rt' ||
+        event.key === 'moraya.me' ||
+        event.key === null
+      ) {
         resync();
       }
     }
@@ -302,21 +420,18 @@ export function SessionProvider({
       queryClient.clear();
 
       setAccessToken(result.accessToken);
-      knownRt.current = result.refreshToken;
 
       storage.setItem(
         'moraya.rt',
         result.refreshToken,
       );
 
-      setUser(result.user);
-      setStatus('authenticated');
-
-      applyUserPreferences(result.user);
+      pendingRestore.current = false;
+      acceptUser(result.user);
 
       await queryClient.invalidateQueries();
     },
-    [applyUserPreferences],
+    [acceptUser],
   );
 
   /*

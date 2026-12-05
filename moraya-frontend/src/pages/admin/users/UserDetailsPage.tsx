@@ -8,7 +8,7 @@ import type { Permission, UserDetail } from '../../../api/types';
 import { useAuth } from '../../../api/session';
 import { useT } from '../../../i18n';
 import { formatDate } from '../../../lib/format';
-import { Avatar } from '../../../components/Avatar';
+import { Avatar } from '../../../components/data/Avatar';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { KeyValueList } from '../../../components/data/KeyValueList';
 import { Section } from '../../../components/data/Section';
@@ -92,7 +92,7 @@ export function UserDetailsPage() {
       } />
       <Section>
         <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={target.name} size={56} />
+          <Avatar name={target.name} employeeId={target.id} photoVersion={target.photoUpdatedAt} size={56} />
           <div className="min-w-0 flex-1"><h2 className="text-base font-semibold text-ink">{target.name}</h2><p className="text-sm text-muted">{target.employeeCode}</p><div className="mt-2 flex flex-wrap gap-2"><StatusBadge kind="role" status={target.role} /><StatusBadge kind="employee" status={target.status} /></div></div>
         </div>
         <div className="mt-5"><KeyValueList items={[

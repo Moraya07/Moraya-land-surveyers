@@ -1,13 +1,13 @@
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, LogOut } from 'lucide-react';
+import { Camera, KeyRound, LogOut, Trash2 } from 'lucide-react';
 
 import { api } from '../../api/client';
 import { useAuth } from '../../api/session';
 import type { Me } from '../../api/types';
 import { friendlyError } from '../../api/errors';
-import { Avatar } from '../../components/Avatar';
+import { Avatar } from '../../components/data/Avatar';
 import { KeyValueList } from '../../components/data/KeyValueList';
 import { PageHeader } from '../../components/data/PageHeader';
 import { Section } from '../../components/data/Section';
@@ -18,6 +18,7 @@ import { SegmentedControl } from '../../components/ui/fields/SegmentedControl';
 import { useToast } from '../../components/ui/Toast';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
+import { isAcceptedPhotoType, prepareProfilePhoto } from '../../lib/photo';
 
 export function ProfilePage() {
   const { user, isAdmin, isMainAdmin, logout, refreshMe } = useAuth();
@@ -28,6 +29,8 @@ export function ProfilePage() {
   const [preferenceBusy, setPreferenceBusy] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   if (!user) return null;
 
@@ -81,6 +84,61 @@ export function ProfilePage() {
     }
   }
 
+  async function onPhotoChosen(file: File | undefined): Promise<void> {
+    if (!file || photoBusy) return;
+
+    if (!isAcceptedPhotoType(file)) {
+      toast.error(t('profile.photo.invalidType'));
+      return;
+    }
+
+    setPhotoBusy(true);
+
+    try {
+      let blob: Blob;
+
+      try {
+        blob = await prepareProfilePhoto(file);
+      } catch {
+        toast.error(t('profile.photo.unreadable'));
+        return;
+      }
+
+      await api.uploadBytes<{ photoUpdatedAt: string }>(
+        'PUT',
+        '/me/photo',
+        blob,
+      );
+
+      await refreshMe();
+      toast.success(t('profile.photo.updated'));
+    } catch (error: unknown) {
+      toast.error(friendlyError(error, t));
+    } finally {
+      setPhotoBusy(false);
+
+      if (fileInput.current) {
+        fileInput.current.value = '';
+      }
+    }
+  }
+
+  async function removePhoto(): Promise<void> {
+    if (photoBusy) return;
+
+    setPhotoBusy(true);
+
+    try {
+      await api.delete<{ photoUpdatedAt: null }>('/me/photo');
+      await refreshMe();
+      toast.success(t('profile.photo.removed'));
+    } catch (error: unknown) {
+      toast.error(friendlyError(error, t));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   async function confirmSignOut(): Promise<void> {
     setSignOutBusy(true);
 
@@ -108,7 +166,12 @@ export function ProfilePage() {
 
       <Section>
         <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:text-left">
-          <Avatar name={user.name} size={72} />
+          <Avatar
+            name={user.name}
+            employeeId={user.employeeId}
+            photoVersion={user.photoUpdatedAt}
+            size={72}
+          />
 
           <div className="min-w-0 flex-1">
             <h2 className="break-words text-base font-semibold text-ink">
@@ -122,6 +185,46 @@ export function ProfilePage() {
             <div className="mt-2 flex justify-center sm:justify-start">
               <StatusBadge kind="role" status={user.role} />
             </div>
+
+            <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(event) =>
+                  void onPhotoChosen(event.target.files?.[0])
+                }
+              />
+
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={photoBusy}
+                leftIcon={<Camera size={14} aria-hidden="true" />}
+                onClick={() => fileInput.current?.click()}
+              >
+                {user.photoUpdatedAt
+                  ? t('profile.photo.change')
+                  : t('profile.photo.add')}
+              </Button>
+
+              {user.photoUpdatedAt && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={photoBusy}
+                  leftIcon={<Trash2 size={14} aria-hidden="true" />}
+                  onClick={() => void removePhoto()}
+                >
+                  {t('profile.photo.remove')}
+                </Button>
+              )}
+            </div>
+
+            <p className="mt-2 text-xs text-muted">
+              {t('profile.photo.hint')}
+            </p>
           </div>
         </div>
       </Section>

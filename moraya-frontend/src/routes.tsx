@@ -22,6 +22,7 @@ import {
   RequireWorker,
   RequirePermission,
   RequireMainAdmin,
+  RequireSalaryVisible,
 } from './components/layout/Guards';
 
 import { AdminLayout } from './components/layout/AdminLayout';
@@ -44,6 +45,12 @@ const LandingPage = lazy(() =>
 const LoginPage = lazy(() =>
   import('./pages/auth/LoginPage').then((m) => ({
     default: m.LoginPage,
+  })),
+);
+
+const ResetPasswordPage = lazy(() =>
+  import('./pages/auth/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
   })),
 );
 
@@ -426,6 +433,11 @@ export function AppRoutes() {
 
       <Route path="/login" element={<LoginRoute />} />
 
+      <Route
+        path="/reset-password"
+        element={<Page><ResetPasswordPage /></Page>}
+      />
+
       {/* AUTHENTICATED */}
 
       <Route element={<RequireAuth />}>
@@ -775,15 +787,17 @@ export function AppRoutes() {
             element={<Page><WorkerSiteDetailsPage /></Page>}
           />
 
-          <Route
-            path="salary"
-            element={<Page><MySalaryPage /></Page>}
-          />
+          <Route element={<RequireSalaryVisible />}>
+            <Route
+              path="salary"
+              element={<Page><MySalaryPage /></Page>}
+            />
 
-          <Route
-            path="salary/:id"
-            element={<Page><WorkerSalaryDetailsPage /></Page>}
-          />
+            <Route
+              path="salary/:id"
+              element={<Page><WorkerSalaryDetailsPage /></Page>}
+            />
+          </Route>
 
           <Route
             path="profile"

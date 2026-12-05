@@ -26,7 +26,8 @@ const dictionary = {
   'salaryDetails.history.title': 'इतिहास',
   'salaryDetails.history.empty': 'इतिहास उपलब्ध नाही.',
   'salaryDetails.history.system': 'प्रणाली',
-  'salaryDetails.history.reason': 'कारण'
+  'salaryDetails.history.reason': 'कारण',
+  'salaryDetails.fields.status': 'स्थिती'
 };
 
 export default dictionary;

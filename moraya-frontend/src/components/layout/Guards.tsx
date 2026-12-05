@@ -92,3 +92,17 @@ export function RequireMainAdmin({
 
   return children ? <>{children}</> : <Outlet />;
 }
+
+/*
+ * Workers whose salary is hidden must not reach the salary pages by typing
+ * the address. The server also refuses; this just avoids a broken screen.
+ */
+export function RequireSalaryVisible() {
+  const { user } = useAuth();
+
+  if (!user?.salaryVisible) {
+    return <NoAccessPage />;
+  }
+
+  return <Outlet />;
+}

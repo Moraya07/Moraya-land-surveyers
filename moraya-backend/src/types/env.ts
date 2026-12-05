@@ -14,6 +14,11 @@ export type Permission =
   | 'export'
   | 'audit_view';
 
+/** Cloudflare Workers Rate Limiting binding (optional). */
+export interface RateLimitBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -22,6 +27,10 @@ export interface Env {
   AADHAAR_HASH_KEY: string;
   ALLOWED_ORIGINS: string;
   ENVIRONMENT: 'development' | 'test' | 'production';
+  /** Per-IP limiter for sign-in and password-reset endpoints. */
+  AUTH_IP_LIMITER?: RateLimitBinding;
+  /** Per-account limiter (keyed by email) for the same endpoints. */
+  AUTH_ACCOUNT_LIMITER?: RateLimitBinding;
 }
 
 export interface AuthContext {

@@ -18,7 +18,7 @@ import { useT } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { useTheme } from '../../theme/ThemeProvider';
 
-import { Avatar } from '../Avatar';
+import { Avatar } from '../data/Avatar';
 import { Logo } from '../Logo';
 import { SegmentedControl } from '../ui/fields/SegmentedControl';
 
@@ -275,6 +275,8 @@ export function TopBar({
         >
           <Avatar
             name={user?.name ?? ''}
+            employeeId={user?.employeeId}
+            photoVersion={user?.photoUpdatedAt}
             size={34}
           />
 

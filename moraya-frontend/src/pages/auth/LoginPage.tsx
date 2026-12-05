@@ -126,7 +126,11 @@ export function LoginPage() {
     try {
       const response = await api.post<ForgotPasswordResponse>(
         '/auth/forgot-password',
-        { email: values.email.trim() },
+        {
+          email: values.email.trim(),
+          // The backend only accepts origins on its allow-list.
+          redirectTo: `${window.location.origin}/reset-password`,
+        },
       );
 
       setForgotMessage(

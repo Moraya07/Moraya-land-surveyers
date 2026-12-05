@@ -13,7 +13,7 @@ import { StatusBadge } from '../../../components/data/StatusBadge';
 import { FilterBar } from '../../../components/data/FilterBar';
 import { Select } from '../../../components/ui/fields/Select';
 import { SegmentedControl } from '../../../components/ui/fields/SegmentedControl';
-import { Avatar } from '../../../components/Avatar';
+import { Avatar } from '../../../components/data/Avatar';
 
 const DEFAULTS = { q: '', role: '', status: '', page: '1' };
 const PAGE_SIZE = 25;
@@ -41,7 +41,7 @@ export function UsersPage() {
   const columns = useMemo(() => [
     {
       key: 'name', header: t('users.name'),
-      render: (user: UserDto) => <div className="flex min-w-44 items-center gap-3"><Avatar name={user.name} size={34} /><div className="min-w-0"><div className="truncate font-medium">{user.name}</div><div className="text-xs text-muted">{user.employeeCode}</div></div></div>,
+      render: (user: UserDto) => <div className="flex min-w-44 items-center gap-3"><Avatar name={user.name} employeeId={user.id} photoVersion={user.photoUpdatedAt} size={34} /><div className="min-w-0"><div className="truncate font-medium">{user.name}</div><div className="text-xs text-muted">{user.employeeCode}</div></div></div>,
     },
     { key: 'email', header: t('users.email'), render: (user: UserDto) => <span className="break-all">{user.email}</span> },
     { key: 'role', header: t('users.role'), render: (user: UserDto) => <StatusBadge kind="role" status={user.role} /> },
@@ -87,7 +87,7 @@ export function UsersPage() {
         onRowClick={(user) => navigate(`/admin/users/${user.id}`)}
         renderCard={(user) => (
           <div className="space-y-3">
-            <div className="flex min-w-0 items-center gap-3"><Avatar name={user.name} size={40} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{user.name}</div><div className="text-xs text-muted">{user.employeeCode}</div></div><StatusBadge kind="employee" status={user.status} /></div>
+            <div className="flex min-w-0 items-center gap-3"><Avatar name={user.name} employeeId={user.id} photoVersion={user.photoUpdatedAt} size={40} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{user.name}</div><div className="text-xs text-muted">{user.employeeCode}</div></div><StatusBadge kind="employee" status={user.status} /></div>
             <div className="break-all text-sm text-muted">{user.email}</div>
             <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge kind="role" status={user.role} /><span className="text-xs text-muted">{t('users.access')}: {user.role === 'MAIN_ADMIN' ? t('users.fullAccess') : user.role === 'SUB_ADMIN' ? t('users.permissionsCount', { n: user.permissions.length }) : '—'}</span></div>
           </div>

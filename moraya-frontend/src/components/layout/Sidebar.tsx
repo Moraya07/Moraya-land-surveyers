@@ -7,7 +7,7 @@ import { useT } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { APP_BUILD, APP_VERSION } from '../../lib/pwaUpdate';
 
-import { Avatar } from '../Avatar';
+import { Avatar } from '../data/Avatar';
 import { LogoWithName } from '../Logo';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
@@ -200,7 +200,12 @@ export function Sidebar({
 
         <div className="shrink-0 border-t border-line p-3">
           <div className="flex items-center gap-3 rounded-lg bg-page px-3 py-2.5">
-            <Avatar name={user?.name ?? ''} size={36} />
+            <Avatar
+              name={user?.name ?? ''}
+              employeeId={user?.employeeId}
+              photoVersion={user?.photoUpdatedAt}
+              size={36}
+            />
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-ink">

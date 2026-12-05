@@ -47,6 +47,13 @@ export class AppError extends Error {
     return new AppError(code, 413, message);
   }
 
+  static tooManyRequests(
+    message = 'Too many attempts. Please wait a minute and try again.',
+    code = 'RATE_LIMITED',
+  ): AppError {
+    return new AppError(code, 429, message);
+  }
+
   static internal(): AppError {
     return new AppError(
       'INTERNAL_ERROR',

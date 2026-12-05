@@ -1,42 +1,5 @@
 import type { ListMeta } from './types';
-
-interface ApiErrorOptions {
-  status: number;
-  code: string;
-  message: string;
-}
-
-class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor({ status, code, message }: ApiErrorOptions) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-  }
-}
-
-function apiErrorFromResponse(status: number, payload: unknown): ApiError {
-  const envelope =
-    typeof payload === 'object' && payload !== null
-      ? (payload as Record<string, unknown>)
-      : {};
-  const details =
-    typeof envelope.error === 'object' && envelope.error !== null
-      ? (envelope.error as Record<string, unknown>)
-      : envelope;
-
-  return new ApiError({
-    status,
-    code: typeof details.code === 'string' ? details.code : 'REQUEST_FAILED',
-    message:
-      typeof details.message === 'string'
-        ? details.message
-        : 'The request could not be completed.',
-  });
-}
+import { ApiError, apiErrorFromResponse } from './errors';
 
 type QueryValue = string | number | boolean | null | undefined;
 type Query = Record<string, QueryValue>;
@@ -57,12 +20,16 @@ type AuthLostHandler = (message?: string) => void;
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
 const API_BASE = `${configuredBase.replace(/\/+$/, '')}/api`;
+
+// A production build without VITE_API_BASE_URL would call /api on the static
+// host, which answers with the HTML page. Fail early with a clear message.
+const API_BASE_MISSING = import.meta.env.PROD && configuredBase === '';
 const REQUEST_TIMEOUT_MS = 20_000;
 
 let accessToken: string | null = null;
 let authLostHandler: AuthLostHandler | null = null;
 let refreshTokenAccessors: RefreshTokenAccessors | null = null;
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<'ok' | 'rejected' | 'network'> | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
@@ -105,6 +72,15 @@ function isPublicAuthPath(path: string): boolean {
 }
 
 function makeUrl(path: string, query?: Query): string {
+  if (API_BASE_MISSING) {
+    throw new ApiError({
+      status: 0,
+      code: 'CONFIG',
+      message:
+        'The app is not connected to its server. VITE_API_BASE_URL was not set when this version was built.',
+    });
+  }
+
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${API_BASE}${normalizedPath}${serializeQuery(query)}`;
 }
@@ -162,13 +138,15 @@ function networkError(): ApiError {
   });
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+type RefreshResult = 'ok' | 'rejected' | 'network';
+
+async function refreshAccessToken(): Promise<RefreshResult> {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = (async () => {
+  refreshPromise = (async (): Promise<RefreshResult> => {
     const refreshToken = refreshTokenAccessors?.get();
 
-    if (!refreshToken) return false;
+    if (!refreshToken) return 'rejected';
 
     const controller = new AbortController();
     const timeout = window.setTimeout(
@@ -189,7 +167,13 @@ async function refreshAccessToken(): Promise<boolean> {
 
       const payload = await readPayload(response);
 
-      if (!response.ok) return false;
+      if (!response.ok) {
+        // Only a clear rejection ends the session. A server hiccup (5xx)
+        // or rate limit should not sign anyone out.
+        return response.status === 401 || response.status === 403
+          ? 'rejected'
+          : 'network';
+      }
 
       const data = unwrapData<RefreshResponse>(payload);
 
@@ -198,15 +182,15 @@ async function refreshAccessToken(): Promise<boolean> {
         typeof data.accessToken !== 'string' ||
         typeof data.refreshToken !== 'string'
       ) {
-        return false;
+        return 'rejected';
       }
 
       setAccessToken(data.accessToken);
       refreshTokenAccessors?.set(data.refreshToken);
 
-      return true;
+      return 'ok';
     } catch {
-      return false;
+      return 'network';
     } finally {
       window.clearTimeout(timeout);
     }
@@ -225,6 +209,8 @@ interface RequestOptions {
   blob?: Blob;
   contentType?: string;
   retry401?: boolean;
+  /** Do not show the "please sign in again" notice if the session is gone. */
+  silent?: boolean;
 }
 
 async function requestPayload(
@@ -288,7 +274,7 @@ async function requestPayload(
   ) {
     const refreshed = await refreshAccessToken();
 
-    if (refreshed) {
+    if (refreshed === 'ok') {
       return requestPayload(
         path,
         { ...options, retry401: false },
@@ -296,9 +282,17 @@ async function requestPayload(
       );
     }
 
+    if (refreshed === 'network') {
+      // The session may still be valid; do not sign out over a bad connection.
+      throw networkError();
+    }
+
     refreshTokenAccessors?.clear();
     setAccessToken(null);
-    authLostHandler?.('Please sign in again.');
+
+    if (!options.silent) {
+      authLostHandler?.('Please sign in again.');
+    }
 
     throw apiErrorFromResponse(401, {
       error: {
@@ -313,9 +307,12 @@ async function requestPayload(
   if (!response.ok) {
     const error = apiErrorFromResponse(response.status, payload);
 
+    // On the login form the page shows its own banner, so the global
+    // "session lost" handler would only add a second, duplicate message.
     if (
       response.status === 403 &&
-      error.code === 'ACCOUNT_INACTIVE'
+      error.code === 'ACCOUNT_INACTIVE' &&
+      !publicAuthRequest
     ) {
       refreshTokenAccessors?.clear();
       setAccessToken(null);
@@ -326,6 +323,19 @@ async function requestPayload(
     }
 
     throw error;
+  }
+
+  // A mis-set API address returns the site's HTML page with status 200.
+  if (
+    typeof payload === 'string' &&
+    payload.trimStart().startsWith('<')
+  ) {
+    throw new ApiError({
+      status: 0,
+      code: 'CONFIG',
+      message:
+        'The server returned a web page instead of data. Check that VITE_API_BASE_URL points to the API.',
+    });
   }
 
   return payload;
@@ -403,8 +413,14 @@ async function requestBlob(
   }
 
   if (response.status === 401 && retry401 && !isPublicAuthPath(path)) {
-    if (await refreshAccessToken()) {
+    const refreshed = await refreshAccessToken();
+
+    if (refreshed === 'ok') {
       return requestBlob(path, query, false);
+    }
+
+    if (refreshed === 'network') {
+      throw networkError();
     }
 
     refreshTokenAccessors?.clear();
@@ -472,8 +488,16 @@ export const api = {
     return payload;
   },
 
-  post<T>(path: string, body?: unknown): Promise<T> {
-    return request<T>(path, { method: 'POST', body });
+  post<T>(
+    path: string,
+    body?: unknown,
+    options?: { silent?: boolean },
+  ): Promise<T> {
+    return request<T>(path, {
+      method: 'POST',
+      body,
+      silent: options?.silent,
+    });
   },
 
   put<T>(path: string, body: unknown): Promise<T> {

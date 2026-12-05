@@ -2,6 +2,7 @@ const ALLOWED_KEYS = new Set([
   'moraya.theme',
   'moraya.lang',
   'moraya.rt',
+  'moraya.me',
 ]);
 
 function isAllowedKey(key: string): boolean {

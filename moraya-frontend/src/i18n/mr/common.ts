@@ -153,7 +153,12 @@ const common = {
   'validation.date': 'योग्य तारीख टाका.',
   'validation.futureDate': 'भविष्यातील तारीख चालणार नाही.',
   'validation.password': 'पासवर्डच्या अटी पूर्ण करा.',
-  'validation.passwordMatch': 'दोन्ही पासवर्ड सारखे नाहीत.'
+  'validation.passwordMatch': 'दोन्ही पासवर्ड सारखे नाहीत.',
+  'common.system': 'प्रणाली',
+  'errors.RATE_LIMITED': 'खूप जास्त प्रयत्न झाले. कृपया एक मिनिट थांबून पुन्हा प्रयत्न करा.',
+  'errors.CONFIG': 'अ‍ॅप सर्व्हरशी जोडलेले नाही. कृपया प्रशासकाशी संपर्क साधा.',
+  'errors.RESET_LINK_INVALID': 'ही रीसेट लिंक चुकीची आहे किंवा तिची मुदत संपली आहे. कृपया नवीन लिंक मागवा.',
+  'errors.PHOTO_TOO_LARGE': 'फोटो खूप मोठा आहे. लहान फोटो निवडा.',
 };
 
 export default common;

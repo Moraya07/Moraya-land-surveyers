@@ -69,6 +69,8 @@ export interface Me {
     language: 'en' | 'mr';
     theme: 'light' | 'dark';
   };
+  /** Changes whenever the profile photo changes; null when there is none. */
+  photoUpdatedAt: string | null;
 }
 
 export interface EmployeeDto {
@@ -84,6 +86,7 @@ export interface EmployeeDto {
   role: Role;
   status: EmployeeStatus;
   salaryVisible: boolean;
+  photoUpdatedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -103,6 +106,7 @@ export interface UserDto {
   role: Role;
   status: EmployeeStatus;
   permissions: Permission[];
+  photoUpdatedAt?: string | null;
 }
 
 export interface UserDetail extends Omit<UserDto, 'permissions'> {

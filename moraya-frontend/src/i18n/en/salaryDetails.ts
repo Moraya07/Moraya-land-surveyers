@@ -26,7 +26,8 @@ const dictionary = {
   'salaryDetails.history.title': 'History',
   'salaryDetails.history.empty': 'No history available.',
   'salaryDetails.history.system': 'System',
-  'salaryDetails.history.reason': 'Reason'
+  'salaryDetails.history.reason': 'Reason',
+  'salaryDetails.fields.status': 'Status'
 };
 
 export default dictionary;

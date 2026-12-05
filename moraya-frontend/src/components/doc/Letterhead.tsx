@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Company } from '../../api/types';
 
 interface LetterheadProps {
@@ -47,19 +46,4 @@ export function Letterhead({ company = null }: LetterheadProps) {
       <div className="doc-letterhead-rule" />
     </header>
   );
-}
-
-/**
- * The backend exposes company details only through the Main Admin settings API
- * and the invoice print response. Reports must not call that restricted endpoint.
- * Keep this query disabled and return the documented fallback (null) for reports.
- */
-export function useLetterhead() {
-  return useQuery<Company | null>({
-    queryKey: ['settings', 'letterhead'],
-    queryFn: async () => null,
-    enabled: false,
-    initialData: null,
-    staleTime: Infinity,
-  });
 }

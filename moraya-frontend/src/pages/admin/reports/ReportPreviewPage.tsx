@@ -34,7 +34,6 @@ import { DocumentFrame } from '../../../components/doc/DocumentFrame';
 import { ReportDocument } from '../../../components/doc/ReportDocument';
 import { PrintButton } from '../../../components/doc/PrintButton';
 import { EmailShareDialog } from '../../../components/doc/EmailShareDialog';
-import { useLetterhead } from '../../../components/doc/Letterhead';
 
 import {
   downloadBlob,
@@ -117,7 +116,6 @@ export function ReportPreviewPage() {
     enabled: Boolean(key),
   });
 
-  const letterheadQuery = useLetterhead();
   const result = reportQuery.data;
 
   const reportTitleKey = `doc.report.${key}`;
@@ -266,19 +264,6 @@ export function ReportPreviewPage() {
 
   return (
     <div className="min-w-0">
-      <style>
-        {`@media print {
-          body.doc-printing #root * {
-            visibility: hidden !important;
-          }
-
-          body.doc-printing #root .doc-page,
-          body.doc-printing #root .doc-page * {
-            visibility: visible !important;
-          }
-        }`}
-      </style>
-
       <div className="no-print sticky top-[var(--topbar-offset)] z-20 mb-3 flex flex-col gap-2 border-b border-line bg-page/95 py-3 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center">
         <Button
           variant="secondary"
@@ -325,10 +310,10 @@ export function ReportPreviewPage() {
         )}
       </div>
 
-      <DocumentFrame>
+      <DocumentFrame landscape={result.columns.length > 6}>
         <ReportDocument
           result={result}
-          company={letterheadQuery.data ?? null}
+          company={result.company ?? null}
         />
       </DocumentFrame>
 

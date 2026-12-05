@@ -452,4 +452,6 @@ export interface ReportResult {
   totals: Record<string, number>;
   pending: Record<string, number> | null;
   notes: string[];
+  /** Letterhead details, sent by the report API. */
+  company?: Company;
 }

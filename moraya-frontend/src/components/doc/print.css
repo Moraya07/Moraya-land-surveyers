@@ -12,11 +12,11 @@
   width: 794px;
   min-height: 1123px;
   padding: 53px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   border: 1px solid #dfe3e8;
   background: #fff;
   color: #111;
-  font-family: 'Public Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
   font-size: 10pt;
   font-weight: 400;
   line-height: 1.45;
@@ -28,11 +28,11 @@
 .doc-letterhead-brand { display: flex; align-items: flex-start; gap: 16px; min-height: 72px; }
 .doc-logo { display: block; flex: 0 0 auto; width: auto; height: 68px; object-fit: contain; }
 .doc-letterhead-copy { min-width: 0; padding-top: 1px; }
-.doc-company-name { margin-bottom: 2px; color: #111; font-size: 14pt; font-weight: 700; line-height: 1.2; letter-spacing: .02em; }
-.doc-company-line { color: #222; font-size: 9pt; line-height: 1.35; }
+.doc-company-name { overflow-wrap: anywhere; margin-bottom: 2px; color: #111; font-size: 14pt; font-weight: 700; line-height: 1.2; letter-spacing: .02em; }
+.doc-company-line { overflow-wrap: anywhere; color: #222; font-size: 9pt; line-height: 1.35; }
 .doc-letterhead-rule { height: 1px; margin: 12px 0 20px; border-bottom: .75pt solid #d71f26; background: #d71f26; }
 .doc-invoice-heading, .doc-report-heading { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 28px; margin: 0 0 14px; }
-.doc-invoice-heading h1, .doc-report-heading h1 { margin: 0; color: #111; font-size: 12pt; font-weight: 700; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
+.doc-invoice-heading h1, .doc-report-heading h1 { min-width: 0; margin: 0; color: #111; font-size: 12pt; font-weight: 700; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
 .doc-status-tag { display: inline-block; padding: 2px 7px; border: .5pt solid #777; color: #222; font-size: 8pt; font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
 .doc-invoice-heading .doc-status-tag { position: absolute; right: 0; }
 .doc-invoice-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 0 0 20px; padding: 12px 0; border-top: .5pt solid #aaa; border-bottom: .5pt solid #aaa; }
@@ -43,7 +43,7 @@
 .doc-field-value, .doc-meta-right strong { color: #111; font-size: 9.5pt; font-weight: 600; text-align: right; }
 .doc-meta-block .doc-field-value { text-align: left; }
 .doc-field-spaced { margin-top: 10px; }
-.doc-table { width: 100%; border-collapse: collapse; table-layout: auto; color: #111; font-size: 9pt; }
+.doc-table { max-width: 100%; width: 100%; border-collapse: collapse; table-layout: auto; color: #111; font-size: 9pt; }
 .doc-table thead { display: table-header-group; }
 .doc-table th { padding: 7px 5px; border-top: .5pt solid #888; border-bottom: .75pt solid #666; color: #222; font-size: 8.5pt; font-weight: 700; text-align: left; vertical-align: bottom; }
 .doc-table td { padding: 7px 5px; border-bottom: .5pt solid #d0d0d0; vertical-align: top; }
@@ -52,7 +52,8 @@
 .doc-invoice-table .doc-sr { width: 6%; }
 .doc-invoice-table th:nth-child(2) { width: 46%; }
 .doc-invoice-table td:nth-child(2) { white-space: normal; }
-.doc-wrap { overflow-wrap: anywhere; white-space: normal; }
+.doc-wrap { min-width: 9ch; overflow-wrap: anywhere; white-space: normal; }
+.doc-table .doc-nowrap { white-space: nowrap; }
 .doc-total-row td { border-top: 1pt solid #555; border-bottom: 1pt solid #555; font-weight: 700; }
 .doc-amount-words { margin: 14px 0; font-size: 9.5pt; }
 .doc-visit-dates { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; font-size: 9pt; }
@@ -71,8 +72,8 @@
 .doc-report-heading h1 { text-align: left; letter-spacing: 0; text-transform: none; }
 .doc-report-subline { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding-bottom: 9px; border-bottom: .5pt solid #aaa; color: #444; font-size: 8.5pt; }
 .doc-report-subject { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin: 12px 0; padding: 10px; border: .5pt solid #bbb; }
-.doc-report-subject strong { display: block; margin-top: 2px; font-size: 9pt; }
-.doc-report-filters { margin: 10px 0; color: #444; font-size: 8.5pt; }
+.doc-report-subject strong { overflow-wrap: anywhere; display: block; margin-top: 2px; font-size: 9pt; }
+.doc-report-filters { overflow-wrap: anywhere; margin: 10px 0; color: #444; font-size: 8.5pt; }
 .doc-report-table { margin-top: 12px; font-size: 8.5pt; }
 .doc-empty-row { padding: 24px 8px !important; color: #555; text-align: center; }
 .doc-report-summary { margin-top: 16px; padding: 10px 12px; border: .5pt solid #aaa; }
@@ -103,15 +104,59 @@
   .doc-page { transform: scale(.4); margin-bottom: -674px; }
 }
 
+/* The print copy is only for the printer. */
+.doc-print-root { display: none; }
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm;
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    color: #555;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 8pt;
+  }
+}
+
 @media print {
-  @page { size: A4 portrait; margin: 14mm; }
-  html, body, #root { width: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  body.doc-printing { color: #111 !important; background: #fff !important; }
-  body.doc-printing .no-print { display: none !important; }
-  body.doc-printing * { box-shadow: none !important; }
-  body.doc-printing .doc-page { width: 100% !important; margin: 0 !important; padding: 0 !important; transform: none !important; background: #fff !important; }
-  body.doc-printing .doc { width: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: #fff !important; color: #111 !important; font-size: 10pt !important; }
-  body.doc-printing .doc-table thead { display: table-header-group !important; }
-  body.doc-printing .doc-table tr, body.doc-printing .keep-together { break-inside: avoid !important; page-break-inside: avoid !important; }
-  body.doc-printing .doc-letterhead-rule { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  /* Hide the whole app (and toasts, dialogs, portals); print only the document. */
+  body.doc-printing > *:not(.doc-print-root) { display: none !important; }
+  body.doc-printing > .doc-print-root { display: block !important; }
+
+  .doc-print-root, .doc-print-root .doc {
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .doc-print-root .doc { font-size: 10pt !important; }
+  .doc-print-root .doc-table thead { display: table-header-group !important; }
+  .doc-print-root .doc-table tr,
+  .doc-print-root .keep-together { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .doc-print-root .doc-letterhead,
+  .doc-print-root .doc-report-heading,
+  .doc-print-root .doc-report-subline { break-after: avoid; page-break-after: avoid; }
+  .doc-print-root .doc-footer { break-inside: avoid; }
+  .doc-print-root .doc-letterhead-rule {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

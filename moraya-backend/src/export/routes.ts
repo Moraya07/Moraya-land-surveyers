@@ -220,8 +220,21 @@ exportRoutes.get(
       now: new Date(),
     };
 
-    const result = await definition.build(context);
+    const built = await definition.build(context);
     const settings = await getSettings(c.get('db'));
+
+    const result = {
+      ...built,
+      company: {
+        name: settings.company.name,
+        servicesLine: settings.company.servicesLine,
+        address: settings.company.address,
+        mobiles: settings.company.mobiles,
+        pan: settings.company.pan,
+        email: settings.company.email,
+        gstin: settings.company.gstin,
+      },
+    };
 
     let bytes: Uint8Array;
     let contentType: string;
@@ -229,17 +242,12 @@ exportRoutes.get(
 
     try {
       if (format === 'pdf') {
-        bytes = await renderReportPdf(result, {
-          name: settings.company.name,
-          address: settings.company.address,
-        });
+        bytes = await renderReportPdf(result);
 
         contentType = 'application/pdf';
         extension = 'pdf';
       } else {
-        bytes = renderReportXlsx(result, {
-          name: settings.company.name,
-        });
+        bytes = renderReportXlsx(result);
 
         contentType =
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

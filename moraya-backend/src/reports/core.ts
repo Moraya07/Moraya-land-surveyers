@@ -22,6 +22,17 @@ export interface ReportColumn {
   type: 'text' | 'date' | 'money' | 'number' | 'status';
 }
 
+/** Letterhead details printed at the top of every report. */
+export interface ReportCompany {
+  name: string;
+  servicesLine: string;
+  address: string;
+  mobiles: string[];
+  pan: string;
+  email: string;
+  gstin: string | null;
+}
+
 export interface ReportResult {
   reportKey: string;
   title: string;
@@ -42,6 +53,8 @@ export interface ReportResult {
   totals: Record<string, number>;
   pending: Record<string, number> | null;
   notes: string[];
+  /** Added by the report routes; builders do not set it. */
+  company?: ReportCompany;
 }
 
 export interface ReportContext {

@@ -14,6 +14,7 @@ import { ok } from '../lib/response';
 import { resolvePeriod } from '../lib/dates';
 import { requirePermission, hasPermission } from '../middleware/rbac';
 import { getReport, REPORTS } from './registry';
+import { getSettings } from '../modules/settings/service';
 
 const reportQuerySchema = z.object({
   period: z.enum([
@@ -196,8 +197,20 @@ reportsRoutes.get(
     };
 
     const data = await def.build(ctx);
+    const settings = await getSettings(db);
 
-    return ok(c, data);
+    return ok(c, {
+      ...data,
+      company: {
+        name: settings.company.name,
+        servicesLine: settings.company.servicesLine,
+        address: settings.company.address,
+        mobiles: settings.company.mobiles,
+        pan: settings.company.pan,
+        email: settings.company.email,
+        gstin: settings.company.gstin,
+      },
+    });
   },
 );
 

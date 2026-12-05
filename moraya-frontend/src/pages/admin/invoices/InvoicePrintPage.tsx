@@ -136,22 +136,6 @@ export function InvoicePrintPage() {
 
   return (
     <div className="min-w-0 space-y-3">
-      <style>{`
-        @media print {
-          body.doc-printing #root * { visibility: hidden !important; }
-          body.doc-printing .doc-page,
-          body.doc-printing .doc-page * { visibility: visible !important; }
-          body.doc-printing .doc-page {
-            position: absolute !important;
-            top: 0 !important;
-            left: 0 !important;
-            width: 100% !important;
-            margin: 0 !important;
-            transform: none !important;
-          }
-        }
-      `}</style>
-
       <div className="no-print sticky top-[var(--topbar-offset)] z-20 space-y-3 border-b border-line bg-page/95 py-3 backdrop-blur">
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button

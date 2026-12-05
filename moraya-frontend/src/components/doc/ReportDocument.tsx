@@ -21,6 +21,11 @@ function displayDate(value: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : value;
 }
 
+/** Short, fixed-format values (dates, statuses, numbers like WRK/26-27/106) must not wrap. */
+function isNoWrapColumn(column: ReportColumn): boolean {
+  return column.type === 'date' || column.type === 'status' || /No$/.test(column.key);
+}
+
 export function ReportDocument({ result, company }: ReportDocumentProps) {
   const { t } = useT();
   const reportTitle = t(`doc.report.${result.reportKey}`);
@@ -62,9 +67,15 @@ export function ReportDocument({ result, company }: ReportDocumentProps) {
         (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim().length > 0,
       )
     : [];
-  const filters = Object.entries(result.filters).filter(
-    (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim().length > 0,
-  );
+  // Period is shown in the sub-heading and ids are internal, so only the
+  // filters a reader cares about (client, designation, status...) are listed.
+  const hiddenFilters = new Set(['period', 'from', 'to', 'label', 'employeeId', 'siteId']);
+  const filters = Object.entries(result.filters)
+    .filter(
+      (entry): entry is [string, string] =>
+        !hiddenFilters.has(entry[0]) && typeof entry[1] === 'string' && entry[1].trim().length > 0,
+    )
+    .map(([key, value]): [string, string] => [humanise(key), value]);
 
   return (
     <>
@@ -92,7 +103,7 @@ export function ReportDocument({ result, company }: ReportDocumentProps) {
       {filters.length > 0 && (
         <p className="doc-report-filters">
           <strong>{t('doc.invoice.filters')}:</strong>{' '}
-          {filters.map(([key, value]) => `${humanise(key)}: ${value}`).join(' · ')}
+          {filters.map(([key, value]) => `${key}: ${value}`).join(' · ')}
         </p>
       )}
 
@@ -115,7 +126,15 @@ export function ReportDocument({ result, company }: ReportDocumentProps) {
                 {result.columns.map((column) => (
                   <td
                     key={column.key}
-                    className={column.align === 'right' || column.type === 'money' || column.type === 'number' ? 'doc-number' : column.align === 'center' ? 'doc-center' : 'doc-wrap'}
+                    className={
+                      column.align === 'right' || column.type === 'money' || column.type === 'number'
+                        ? 'doc-number'
+                        : column.align === 'center'
+                          ? 'doc-center'
+                          : isNoWrapColumn(column)
+                            ? 'doc-nowrap'
+                            : 'doc-wrap'
+                    }
                   >
                     {formatCell(column, row[column.key] ?? null)}
                   </td>

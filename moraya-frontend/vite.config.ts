@@ -1,10 +1,40 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
+
+// Unique id for every build. The app compares it with /version.json on
+// the server, so a new deploy is always noticed, whatever the cache holds.
+const APP_VERSION = '2.0.0';
+const BUILD_ID = `${APP_VERSION}-${new Date()
+  .toISOString()
+  .replace(/[-:T]/g, '')
+  .slice(0, 12)}`;
+
+function buildInfoPlugin(): Plugin {
+  return {
+    name: 'moraya-build-info',
+    transformIndexHtml(html) {
+      return html.replace('%MORAYA_BUILD%', BUILD_ID);
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ build: BUILD_ID }),
+      });
+    },
+  };
+}
 
 export default defineConfig({
+  define: {
+    __APP_BUILD__: JSON.stringify(BUILD_ID),
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   plugins: [
     react(),
+    buildInfoPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
@@ -26,7 +56,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         theme_color: '#d71f26',
-        background_color: '#ffffff',
+        background_color: '#f4f5f7',
         icons: [
           { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -39,12 +69,25 @@ export default defineConfig({
         ]
       },
       workbox: {
+        cacheId: 'moraya-v2',
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // Pages are never stored in the precache. They always come from
+        // the network first, so a new deploy shows at once.
+        globPatterns: ['**/*.{js,css,svg,webp,png,woff2,ico}'],
+        globIgnores: ['**/version.json'],
+        navigateFallback: null,
         runtimeCaching: [
+          {
+            urlPattern: ({ request }: { request: Request }) =>
+              request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'moraya-pages',
+              networkTimeoutSeconds: 4,
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'StaleWhileRevalidate',

@@ -31,7 +31,11 @@ const config: Config = {
         'neutral-soft': 'rgb(var(--neutral-bg-rgb) / <alpha-value>)'
       },
       fontFamily: {
-        sans: ['Public Sans', 'Noto Sans Devanagari', 'system-ui', 'sans-serif']
+        sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', 'sans-serif']
+      },
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        pop: 'var(--shadow-pop)'
       },
       borderRadius: {
         sm: 'var(--radius-sm)',

@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { cn } from '../../lib/cn';
+import { useVisibleArea } from '../../lib/useVisibleArea';
 
 export interface DialogProps {
   open: boolean;
@@ -38,6 +39,11 @@ export function Dialog({
   size = 'md',
 }: DialogProps) {
   const { t } = useT();
+  // Phones only: keep the sheet above the on-screen keyboard.
+  const phone =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(max-width: 639px)').matches;
+  const visibleArea = useVisibleArea(open && phone);
 
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -117,7 +123,12 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="fixed inset-x-0 z-50 flex animate-fade-in items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      style={
+        visibleArea
+          ? { top: visibleArea.top, height: visibleArea.height }
+          : { top: 0, bottom: 0 }
+      }
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -130,6 +141,11 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        style={
+          visibleArea
+            ? { maxHeight: Math.round(visibleArea.height * 0.96) }
+            : undefined
+        }
         className={cn(
           'flex max-h-[90dvh] w-full animate-sheet-up flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:animate-dialog-pop sm:rounded-lg sm:border-b sm:pb-0',
           size === 'sm'

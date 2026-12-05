@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useVisibleArea } from '../../lib/useVisibleArea';
 
 export interface BottomSheetProps {
   open: boolean;
@@ -18,6 +19,7 @@ export function BottomSheet({
   children,
 }: BottomSheetProps) {
   const { t } = useT();
+  const visibleArea = useVisibleArea(open);
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -49,7 +51,12 @@ export function BottomSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-end bg-black/50"
+      className="fixed inset-x-0 z-50 flex animate-fade-in items-end bg-black/50"
+      style={
+        visibleArea
+          ? { top: visibleArea.top, height: visibleArea.height }
+          : { top: 0, bottom: 0 }
+      }
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -60,6 +67,11 @@ export function BottomSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        style={
+          visibleArea
+            ? { maxHeight: Math.round(visibleArea.height * 0.94) }
+            : undefined
+        }
         className="flex max-h-[88dvh] w-full animate-sheet-up flex-col rounded-t-xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-xl outline-none"
       >
         <div className="flex shrink-0 flex-col items-center px-4 pt-2">

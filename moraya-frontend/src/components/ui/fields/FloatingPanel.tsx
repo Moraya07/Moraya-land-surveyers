@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { cn } from '../../../lib/cn';
+import { useVisibleArea } from '../../../lib/useVisibleArea';
 
 const MOBILE_QUERY = '(max-width: 639px)';
 
@@ -72,6 +73,7 @@ export function FloatingPanel({
   const { t } = useT();
   const mobile = useIsMobile();
   const panelRef = useRef<HTMLDivElement>(null);
+  const visibleArea = useVisibleArea(open && mobile);
   const [style, setStyle] = useState<CSSProperties>({
     position: 'fixed',
     visibility: 'hidden',
@@ -208,15 +210,28 @@ export function FloatingPanel({
 
   if (mobile) {
     return createPortal(
-      <div className="fixed inset-0 z-[80] flex animate-fade-in items-end bg-black/50">
+      <div
+        className="fixed inset-x-0 z-[80] flex animate-fade-in items-end bg-black/50"
+        style={
+          visibleArea
+            ? { top: visibleArea.top, height: visibleArea.height }
+            : { top: 0, bottom: 0 }
+        }
+      >
         <div
           ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label={title}
           onKeyDown={handleKeyDown}
+          style={
+            visibleArea
+              ? { maxHeight: Math.round(visibleArea.height * 0.92) }
+              : undefined
+          }
           className={cn(
-            'flex max-h-[85dvh] w-full animate-sheet-up flex-col rounded-t-xl',
+            'flex w-full animate-sheet-up flex-col rounded-t-xl',
+            !visibleArea && 'max-h-[85dvh]',
             'border border-b-0 border-line bg-surface shadow-xl outline-none',
             'pb-[env(safe-area-inset-bottom)]',
           )}

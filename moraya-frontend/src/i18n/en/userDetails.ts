@@ -19,7 +19,7 @@ const messages = {
   'userDetails.promote.success': 'User promoted to Sub-Admin.',
   'userDetails.remove.action': 'Remove Sub-Admin access',
   'userDetails.remove.title': 'Remove Sub-Admin access?',
-  'userDetails.remove.message': 'This user will become a Worker and all assigned permissions will be removed.',
+  'userDetails.remove.message': 'This user will become a Surveyor and all assigned permissions will be removed.',
   'userDetails.remove.reason': 'Reason',
   'userDetails.remove.confirm': 'Remove access',
   'userDetails.remove.success': 'Sub-Admin access removed.',

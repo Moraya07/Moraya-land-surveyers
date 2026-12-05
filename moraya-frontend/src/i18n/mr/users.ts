@@ -8,7 +8,7 @@ const messages = {
   'users.quickFilter': 'भूमिकेनुसार जलद फिल्टर',
   'users.quickAll': 'सर्व',
   'users.quickSubAdmins': 'उप-प्रशासक',
-  'users.quickWorkers': 'कामगार',
+  'users.quickWorkers': 'सर्व्हेयर',
   'users.allRoles': 'सर्व भूमिका',
   'users.allStatuses': 'सर्व स्थिती',
   'users.permissionsCount': '{n} परवानग्या',

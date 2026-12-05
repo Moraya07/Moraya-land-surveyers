@@ -8,7 +8,7 @@ const messages = {
   'users.quickFilter': 'Quick role filter',
   'users.quickAll': 'All',
   'users.quickSubAdmins': 'Sub-Admins',
-  'users.quickWorkers': 'Workers',
+  'users.quickWorkers': 'Surveyors',
   'users.allRoles': 'All roles',
   'users.allStatuses': 'All statuses',
   'users.permissionsCount': '{n} permissions',

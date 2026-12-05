@@ -19,7 +19,7 @@ const messages = {
   'userDetails.promote.success': 'वापरकर्त्याला उप-प्रशासक केले.',
   'userDetails.remove.action': 'उप-प्रशासक प्रवेश काढा',
   'userDetails.remove.title': 'उप-प्रशासक प्रवेश काढायचा?',
-  'userDetails.remove.message': 'हा वापरकर्ता कामगार बनेल आणि सर्व दिलेल्या परवानग्या काढल्या जातील.',
+  'userDetails.remove.message': 'हा वापरकर्ता सर्व्हेयर बनेल आणि सर्व दिलेल्या परवानग्या काढल्या जातील.',
   'userDetails.remove.reason': 'कारण',
   'userDetails.remove.confirm': 'प्रवेश काढा',
   'userDetails.remove.success': 'उप-प्रशासक प्रवेश काढला.',

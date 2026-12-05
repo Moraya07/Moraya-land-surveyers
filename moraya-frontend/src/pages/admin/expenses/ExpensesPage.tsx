@@ -115,11 +115,10 @@ export function ExpensesPage() {
     queryKey: ['sites', 'search', debouncedSiteSearch],
     queryFn: () =>
       api.getList<SiteDto>('/sites', {
-        q: debouncedSiteSearch,
+        q: debouncedSiteSearch || undefined,
         pageSize: 20,
         page: 1,
       }),
-    enabled: debouncedSiteSearch.length > 0,
     staleTime: 30_000,
   });
 

@@ -13,7 +13,7 @@ const employeeAdd = {
   'employeeAdd.generate': 'तयार करा',
   'employeeAdd.passwordHint': 'हा पासवर्ड कर्मचाऱ्याला द्या. लॉगिन केल्यानंतर तो बदलता येईल.',
   'employeeAdd.salaryVisible': 'कर्मचाऱ्याला स्वतःचा पगार पाहता येईल',
-  'employeeAdd.note': 'नवीन खाती कामगार म्हणून तयार होतात. नंतर Users मध्ये पदोन्नती देऊन उप-प्रशासक करता येते.',
+  'employeeAdd.note': 'नवीन खाती सर्व्हेयर म्हणून तयार होतात. नंतर Users मध्ये पदोन्नती देऊन उप-प्रशासक करता येते.',
   'employeeAdd.create': 'कर्मचारी तयार करा',
   'employeeAdd.validationNameMin': 'किमान २ अक्षरे लिहा.',
   'employeeAdd.validationNameMax': 'नाव १०० अक्षरांपेक्षा मोठे नसावे.',

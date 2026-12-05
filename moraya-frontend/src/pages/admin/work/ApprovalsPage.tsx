@@ -7,10 +7,7 @@ import { api } from '../../../api/client';
 import { invalidate } from '../../../api/invalidate';
 import type { ListMeta, SiteDto, WorkEntryListItem } from '../../../api/types';
 import { DateText } from '../../../components/data/DateText';
-import {
-  ResponsiveList,
-  type ResponsiveColumn,
-} from '../../../components/data/ResponsiveList';
+import { EmptyState, ErrorState, SkeletonCards } from '../../../components/data/States';
 import { Money } from '../../../components/data/Money';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Pagination } from '../../../components/data/Pagination';
@@ -81,11 +78,10 @@ export function ApprovalsPage() {
     queryKey: ['sites', 'search', debouncedSiteSearch],
     queryFn: () =>
       api.getList<SiteDto>('/sites', {
-        q: debouncedSiteSearch,
+        q: debouncedSiteSearch || undefined,
         pageSize: 20,
         page: 1,
       }),
-    enabled: debouncedSiteSearch.length > 0,
     staleTime: 30_000,
   });
 
@@ -308,162 +304,81 @@ export function ApprovalsPage() {
     </span>
   );
 
-  const columns: ResponsiveColumn<QueueItem>[] = [
-    ...(selectMode
-      ? [
-          {
-            key: 'select',
-            header: '',
-            minWidth: 48,
-            render: (entry: QueueItem) => renderCheckbox(entry),
-          },
-        ]
-      : []),
-    {
-      key: 'employee',
-      header: t('common.employee'),
-      minWidth: 180,
-      wrap: true,
-      render: (entry) => (
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">{entry.surveyor.name}</p>
-          <p className="text-xs text-muted">
-            {entry.surveyor.employeeCode} · {entry.entryNo}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'site',
-      header: t('common.site'),
-      minWidth: 180,
-      wrap: true,
-      render: (entry) => (
-        <div className="min-w-0">
-          <p className="font-medium text-ink">{entry.site.name}</p>
-          <p className="text-xs text-muted">{entry.site.clientName}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'when',
-      header: t('approvals.dateTime'),
-      minWidth: 170,
-      render: (entry) => (
-        <div>
-          <DateText value={`${entry.workDate}T${entry.workTime}`} withTime />
-          <p className="text-xs text-muted">
-            {t('approvals.submitted')}:{' '}
-            <DateText value={entry.submittedAt} withTime />
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'assistant',
-      header: t('approvals.assistant'),
-      minWidth: 120,
-      render: (entry) => entry.assistant?.name ?? '—',
-    },
-    {
-      key: 'expense',
-      header: t('approvals.expense'),
-      minWidth: 130,
-      render: (entry) => (
-        <div>
-          <Money paise={entry.expense?.amountPaise} />
-          {entry.expense && (
-            <p className="text-xs text-muted">
-              {t(`category.${entry.expense.category}`)}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'status',
-      header: t('common.status'),
-      minWidth: 140,
-      render: (entry) => (
-        <div className="flex flex-col items-start gap-1">
-          <StatusBadge kind="verification" status={entry.status} />
-          {!entry.canVerify && ownBadge}
-        </div>
-      ),
-    },
-    {
-      key: 'actions',
-      header: t('common.actions'),
-      align: 'right',
-      minWidth: 250,
-      wrap: true,
-      render: (entry) => renderActions(entry, 'end'),
-    },
-  ];
+  function renderEntry(entry: QueueItem) {
+    const checkbox = renderCheckbox(entry);
 
-  function renderCard(entry: QueueItem) {
     return (
-      <div className="flex items-start gap-3">
-        {renderCheckbox(entry) && (
-          <div className="pt-1">{renderCheckbox(entry)}</div>
-        )}
+      <article
+        key={entry.id}
+        className="rounded-xl border border-line bg-surface p-4 shadow-sm"
+      >
+        <div className="flex items-start gap-3">
+          {checkbox && <div className="pt-1">{checkbox}</div>}
 
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">{entry.surveyor.name}</p>
-              <p className="text-xs text-muted">
-                {entry.surveyor.employeeCode} · {entry.entryNo}
-              </p>
+          <div className="min-w-0 flex-1 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">{entry.surveyor.name}</p>
+                <p className="text-xs text-muted">
+                  {entry.surveyor.employeeCode} · {entry.entryNo}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!entry.canVerify && ownBadge}
+                <StatusBadge kind="verification" status={entry.status} />
+              </div>
             </div>
 
-            <StatusBadge kind="verification" status={entry.status} />
-          </div>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              <div className="min-w-0">
+                <dt className="text-xs text-muted">{t('common.site')}</dt>
+                <dd className="font-medium text-ink">{entry.site.name}</dd>
+                <dd className="text-xs text-muted">{entry.site.clientName}</dd>
+              </div>
 
-          <div>
-            <p className="font-medium text-ink">{entry.site.name}</p>
-            <p className="text-xs text-muted">{entry.site.clientName}</p>
-          </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted">{t('approvals.dateTime')}</dt>
+                <dd className="text-ink">
+                  <DateText
+                    value={`${entry.workDate}T${entry.workTime}`}
+                    withTime
+                  />
+                </dd>
+                <dd className="text-xs text-muted">
+                  {t('approvals.submitted')}:{' '}
+                  <DateText value={entry.submittedAt} withTime />
+                </dd>
+              </div>
 
-          <div className="grid grid-cols-1 gap-2 text-sm">
-            <p>
-              <span className="text-muted">{t('approvals.dateTime')}: </span>
-              <DateText
-                value={`${entry.workDate}T${entry.workTime}`}
-                withTime
-              />
-            </p>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted">{t('approvals.assistant')}</dt>
+                <dd className="text-ink">{entry.assistant?.name ?? '—'}</dd>
+              </div>
 
-            <p>
-              <span className="text-muted">{t('approvals.assistant')}: </span>
-              {entry.assistant?.name ?? '—'}
-            </p>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted">{t('approvals.expense')}</dt>
+                <dd className="text-ink">
+                  <Money paise={entry.expense?.amountPaise} />
+                </dd>
+                {entry.expense && (
+                  <dd className="text-xs text-muted">
+                    {t(`category.${entry.expense.category}`)}
+                  </dd>
+                )}
+              </div>
+            </dl>
 
-            <p>
-              <span className="text-muted">{t('approvals.expense')}: </span>
-              <Money paise={entry.expense?.amountPaise} />
-              {entry.expense
-                ? ` · ${t(`category.${entry.expense.category}`)}`
-                : ''}
-            </p>
+            {entry.remarks && (
+              <p className="line-clamp-2 text-sm text-muted">{entry.remarks}</p>
+            )}
 
-            <p>
-              <span className="text-muted">{t('approvals.submitted')}: </span>
-              <DateText value={entry.submittedAt} withTime />
-            </p>
-          </div>
-
-          {entry.remarks && (
-            <p className="line-clamp-2 text-sm text-muted">{entry.remarks}</p>
-          )}
-
-          {!entry.canVerify && <div>{ownBadge}</div>}
-
-          <div className="border-t border-line pt-3">
-            {renderActions(entry, 'start')}
+            <div className="border-t border-line pt-3">
+              {renderActions(entry, 'start')}
+            </div>
           </div>
         </div>
-      </div>
+      </article>
     );
   }
 
@@ -559,17 +474,18 @@ export function ApprovalsPage() {
         <p className="text-xs text-muted">{t('approvals.limit')}</p>
       )}
 
-      <ResponsiveList
-        rows={rows}
-        getKey={(entry) => entry.id}
-        columns={columns}
-        renderCard={renderCard}
-        onRowClick={(entry) => navigate(`/admin/work/${entry.id}`)}
-        loading={queueQuery.isPending}
-        error={queueQuery.error}
-        onRetry={() => void queueQuery.refetch()}
-        empty={{ title: t('approvals.empty') }}
-      />
+      {queueQuery.isPending ? (
+        <SkeletonCards count={5} />
+      ) : queueQuery.error ? (
+        <ErrorState
+          error={queueQuery.error}
+          onRetry={() => void queueQuery.refetch()}
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState title={t('approvals.empty')} />
+      ) : (
+        <div className="flex flex-col gap-3">{rows.map(renderEntry)}</div>
+      )}
 
       {queueQuery.data && (
         <Pagination
@@ -584,7 +500,7 @@ export function ApprovalsPage() {
 
       {selectMode && selectedCanVerifyCount > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom))] z-30 border-t border-line bg-surface/95 p-3 shadow-lg backdrop-blur-xl lg:bottom-0 lg:pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-          <div className="mx-auto flex max-w-[760px] items-center justify-between gap-3">
+          <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
             <p className="text-sm font-medium text-ink">
               {t('approvals.selected', { n: selectedIds.length })}
             </p>

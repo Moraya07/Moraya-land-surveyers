@@ -13,7 +13,7 @@ const employeeAdd = {
   'employeeAdd.generate': 'Generate',
   'employeeAdd.passwordHint': 'Share this with the employee. They can change it after signing in.',
   'employeeAdd.salaryVisible': 'Employee can see own salary',
-  'employeeAdd.note': 'New accounts are created as workers. You can promote someone to Sub-Admin later in Users.',
+  'employeeAdd.note': 'New accounts are created as surveyors. You can promote someone to Sub-Admin later in Users.',
   'employeeAdd.create': 'Create employee',
   'employeeAdd.validationNameMin': 'Enter at least 2 characters.',
   'employeeAdd.validationNameMax': 'Name must be 100 characters or fewer.',

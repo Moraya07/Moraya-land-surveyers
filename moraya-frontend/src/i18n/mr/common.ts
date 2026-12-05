@@ -84,7 +84,7 @@ const common = {
 
   'role.MAIN_ADMIN': 'मुख्य Admin',
   'role.SUB_ADMIN': 'Sub-Admin',
-  'role.WORKER': 'कामगार',
+  'role.WORKER': 'सर्व्हेयर',
 
   'category.TRAVEL': 'प्रवास',
   'category.FOOD': 'जेवण',

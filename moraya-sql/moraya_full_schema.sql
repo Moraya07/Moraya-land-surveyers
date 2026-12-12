@@ -432,11 +432,6 @@ begin
     raise exception 'VALIDATION_ERROR: A reason is required.';
   end if;
 
-  if p_action in ('APPROVE', 'REQUEST_CHANGES', 'REJECT')
-     and (p_actor_id = w.surveyor_id or p_actor_id = w.created_by) then
-    raise exception 'INVALID_STATE: You cannot review your own submission.';
-  end if;
-
   if p_action = 'SUBMIT' then
     if w.status not in ('DRAFT', 'CHANGES_REQUESTED') then
       raise exception 'INVALID_STATE: Only draft or changes-requested entries can be submitted.';
@@ -818,3 +813,179 @@ grant execute on function public.update_invoice_draft(uuid, uuid, text, date, da
 
 -- Make PostgREST pick up the new tables and functions immediately.
 notify pgrst, 'reload schema';
+
+-- One expense can have many categories (Task 3).
+--
+-- Design: add expenses.categories text[] (the new source of truth) and KEEP the
+-- old expenses.category column as the "primary" (first) category. A trigger
+-- keeps the two in sync, so older code/reports that still read or write the
+-- single `category` column keep working.
+--
+--   insert with only `category`   -> categories = {category}
+--   insert/update with categories -> category   = categories[1]
+--   update of only `category`     -> categories = {category}
+--
+-- Safe to run once on an existing database. No data is lost: every existing
+-- single-category expense is back-filled as a one-item list.
+
+-- 1) column (nullable first so the back-fill can run)
+alter table public.expenses
+  add column if not exists categories text[];
+
+-- 2) back-fill: old single category -> list of one
+update public.expenses
+   set categories = array[category]
+ where categories is null
+    or cardinality(categories) = 0;
+
+-- 3) rules: at least 1, only valid values, no duplicates
+create or replace function public.expense_categories_valid(c text[])
+returns boolean
+language sql
+immutable
+as $$
+  select c is not null
+     and cardinality(c) >= 1
+     and c <@ array['TRAVEL','FOOD','TRANSPORT','OTHER']::text[]
+     and cardinality(c) = cardinality(array(select distinct unnest(c)));
+$$;
+
+alter table public.expenses
+  alter column categories set not null;
+
+alter table public.expenses
+  drop constraint if exists expenses_categories_valid;
+
+alter table public.expenses
+  add constraint expenses_categories_valid
+  check (public.expense_categories_valid(categories));
+
+-- 4) keep `category` (primary = first) and `categories` in sync
+create or replace function public.expenses_sync_categories()
+returns trigger
+language plpgsql
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.categories is null or cardinality(new.categories) = 0 then
+      new.categories := array[coalesce(new.category, 'OTHER')];
+    end if;
+  elsif new.categories is not distinct from old.categories
+        and new.category is distinct from old.category then
+    -- legacy writer changed only the single category
+    new.categories := array[new.category];
+  end if;
+
+  new.category := new.categories[1];
+  return new;
+end;
+$$;
+
+drop trigger if exists expenses_sync_categories on public.expenses;
+
+create trigger expenses_sync_categories
+  before insert or update on public.expenses
+  for each row execute function public.expenses_sync_categories();
+
+-- 5) fast "any of its categories matches" filters
+create index if not exists expenses_categories_gin_idx
+  on public.expenses using gin (categories);
+
+-- ===== 16_salary_multi_entry_advance.sql =====
+-- Task 6: many salary entries per employee per month + separate Advance records.
+-- Safe to run more than once. Existing salary rows are not changed.
+
+-- 1) Remove the "one salary per employee per month" rule.
+drop index if exists public.salary_records_employee_month_uq;
+create index if not exists salary_records_employee_month_idx
+  on public.salary_records (employee_id, period_month);
+
+-- 2) Advance = amount paid early. NOT part of salary, so it has its own table.
+create table if not exists public.salary_advances (
+  id            uuid primary key default gen_random_uuid(),
+  employee_id   uuid not null references public.employees (id),
+  advance_date  date not null,
+  amount_paise  bigint not null check (amount_paise > 0),
+  note          text check (note is null or char_length(note) <= 300),
+  created_by    uuid references public.employees (id),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  deleted_at    timestamptz,
+  deleted_by    uuid references public.employees (id)
+);
+
+create index if not exists salary_advances_employee_date_idx
+  on public.salary_advances (employee_id, advance_date desc) where deleted_at is null;
+create index if not exists salary_advances_date_idx
+  on public.salary_advances (advance_date desc) where deleted_at is null;
+
+drop trigger if exists salary_advances_set_updated_at on public.salary_advances;
+create trigger salary_advances_set_updated_at
+  before update on public.salary_advances
+  for each row execute function public.set_updated_at();
+
+-- Same security as every other table: only the Worker (service_role) can use it.
+alter table public.salary_advances enable row level security;
+revoke all on public.salary_advances from anon, authenticated;
+grant all on public.salary_advances to service_role;
+
+notify pgrst, 'reload schema';
+
+
+-- ===== 17_employee_code_unique.sql =====
+-- Task 9: Employee ID (EMP-001) is generated by the backend (lowest unused number).
+-- The backend relies on a UNIQUE constraint on employees.employee_code to stay safe
+-- when two employees are created at the same time. The base schema already has it
+-- (`employee_code text not null unique`); this makes sure an older database has it too.
+-- Safe to run more than once. No data is changed.
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_index i
+    join pg_class t on t.oid = i.indrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    join pg_attribute a on a.attrelid = t.oid and a.attnum = any (i.indkey)
+    where n.nspname = 'public'
+      and t.relname = 'employees'
+      and a.attname = 'employee_code'
+      and i.indisunique
+      and i.indnatts = 1
+      and i.indpred is null
+  ) then
+    create unique index employees_employee_code_uq on public.employees (employee_code);
+  end if;
+end
+$$;
+
+
+-- ===== 18_company_signature.sql =====
+-- Task 11: company signature image (shown on invoices and reports).
+-- 1) settings gets a 4th key, 'signature' (holds only the file's path, type and time).
+-- 2) a private Storage bucket 'company-assets' holds the image file.
+-- Safe to run more than once. No existing data is changed.
+
+alter table public.settings drop constraint if exists settings_key_check;
+
+alter table public.settings
+  add constraint settings_key_check
+  check (key in ('company', 'bank', 'invoice', 'signature'));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'company-assets',
+  'company-assets',
+  false,
+  524288,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do nothing;
+
+-- 20_visit_rate_income.sql
+alter table public.site_income
+  add column if not exists work_entry_id uuid references public.work_entries (id);
+
+create unique index if not exists site_income_work_entry_uq
+  on public.site_income (work_entry_id)
+  where work_entry_id is not null and status <> 'CANCELLED';

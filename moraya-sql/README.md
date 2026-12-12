@@ -10,7 +10,7 @@ change `'NO'` to `'YES'` inside the file. Skip it on a brand-new empty project.
 
 ## How to run
 Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in this order**
-(or run `moraya_full_schema.sql` once, which is files 01-13 joined together):
+(or run `moraya_full_schema.sql` once, which is files 01-13 plus 15-18 joined together; file 14 (seed admin) and 99 (verify) are still run on their own):
 
 | # | File | What it does |
 |---|------|--------------|
@@ -28,8 +28,14 @@ Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in 
 | 11 | 11_work_entry_transitions.sql | transition_work_entry() |
 | 12 | 12_invoice_functions.sql | issue_invoice, record/cancel_invoice_payment, update_invoice_draft |
 | 13 | 13_security_rls.sql | RLS on, anon/authenticated denied, service_role only |
+| 15 | 15_expense_multi_category.sql | expenses.categories (many per expense), back-fill, sync trigger. Run after 05 (already included in `moraya_full_schema.sql`). Same file as `moraya-backend/supabase/migrations/20261211000000_expense_multi_category.sql` |
+| 16 | 16_salary_multi_entry_advance.sql | Many salary entries per month + `salary_advances` table. Run after 08 (already included in `moraya_full_schema.sql`). Same file as `moraya-backend/supabase/migrations/20261212000000_salary_multi_entry_advance.sql` |
+| 17 | 17_employee_code_unique.sql | Makes sure `employees.employee_code` is UNIQUE (needed for the auto EMP-### ID). Already true in the base schema. Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261213000000_employee_code_unique.sql` |
+| 18 | 18_company_signature.sql | Adds the `signature` settings key and the private Storage bucket `company-assets` for the signature image. Run after 09 (already included in `moraya_full_schema.sql`). Same file as `moraya-backend/supabase/migrations/20261214000000_company_signature.sql` |
+| 19 | 19_admin_self_review.sql | Removes the "cannot review your own submission" check from `transition_work_entry()` (admins may approve their own entries). Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261215000000_admin_self_review.sql` |
+| 20 | 20_visit_rate_income.sql | Adds `site_income.work_entry_id` (+ unique index) so a submitted work entry can create a PENDING income for the site's visit rate. Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261216000000_visit_rate_income.sql` |
 | 14 | 14_seed_main_admin.sql | **Edit first**, then run once: creates the first Main Admin |
-| 99 | 99_verify.sql | Optional check: expect 15 tables, 6 functions, RLS on 15 |
+| 99 | 99_verify.sql | Optional check: expect 16 tables, 6 functions, RLS on 16 |
 
 Run the files only once on an empty project (they use plain `create table`). To start over,
 Database -> reset, or drop the tables first.

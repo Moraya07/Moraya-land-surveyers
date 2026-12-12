@@ -38,11 +38,6 @@ begin
     raise exception 'VALIDATION_ERROR: A reason is required.';
   end if;
 
-  if p_action in ('APPROVE', 'REQUEST_CHANGES', 'REJECT')
-     and (p_actor_id = w.surveyor_id or p_actor_id = w.created_by) then
-    raise exception 'INVALID_STATE: You cannot review your own submission.';
-  end if;
-
   if p_action = 'SUBMIT' then
     if w.status not in ('DRAFT', 'CHANGES_REQUESTED') then
       raise exception 'INVALID_STATE: Only draft or changes-requested entries can be submitted.';

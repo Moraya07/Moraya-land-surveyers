@@ -18,6 +18,8 @@ import {
   upsertSetting,
 } from './repo';
 
+import { signatureInfoFromValue, type SignatureInfo } from './signature';
+
 const DEFAULT_COMPANY: CompanySettings = {
   name: 'MORAYA LAND SURVEYORS',
   servicesLine: '',
@@ -47,6 +49,8 @@ export interface SettingsResponse {
   company: CompanySettings;
   bank: BankSettings;
   invoice: InvoiceSettings;
+  /** Signature image info (the file itself: GET /api/signature). null = none uploaded. */
+  signature: SignatureInfo | null;
 }
 
 function parseStoredValue<T>(
@@ -123,6 +127,9 @@ export async function getSettings(
       invoiceSettingsSchema,
       getSectionValue(values, 'invoice'),
       DEFAULT_INVOICE,
+    ),
+    signature: signatureInfoFromValue(
+      getSectionValue(values, 'signature' as SettingsSection),
     ),
   };
 }

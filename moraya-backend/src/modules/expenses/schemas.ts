@@ -5,6 +5,7 @@ import {
   VERIFICATION_STATUSES,
 } from '../../types/env';
 import { dateSchema } from '../../lib/dates';
+import { categoryFilterSchema } from '../../lib/categories';
 
 export const expenseIdParamSchema = z.string().uuid();
 
@@ -13,6 +14,8 @@ export const expenseListQuerySchema = z.object({
   siteId: z.string().uuid().optional(),
   employeeId: z.string().uuid().optional(),
   category: z.enum(EXPENSE_CATEGORIES).optional(),
+  // Comma separated, e.g. ?categories=FOOD,TRAVEL. Matches if ANY category matches.
+  categories: categoryFilterSchema.optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
   q: z.string().trim().max(100).optional(),

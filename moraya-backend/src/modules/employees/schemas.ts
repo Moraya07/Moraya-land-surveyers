@@ -12,12 +12,9 @@ const aadhaarSchema = z.string()
     message: 'Aadhaar number must start with a digit from 2 to 9.',
   });
 
-const employeeCodeSchema = z.string()
-  .trim()
-  .toUpperCase()
-  .min(3)
-  .max(20)
-  .regex(/^[A-Z0-9-]+$/, 'Use only A-Z, 0-9 and hyphens.');
+// The Employee ID (EMP-001) is made by the server. A value sent by the client is
+// accepted but ignored, so old clients that still send it do not break.
+const ignoredEmployeeCode = z.unknown().optional();
 
 const emailSchema = z.string().trim().toLowerCase().email();
 
@@ -92,25 +89,25 @@ export const employeeListQuerySchema = z.object({
 export const createEmployeeSchema = z.object({
   name: nameSchema,
   aadhaar: aadhaarSchema,
-  employeeCode: employeeCodeSchema,
+  employeeCode: ignoredEmployeeCode,
   email: emailSchema,
   designation: designationSchema,
   dateOfBirth: dateOfBirthSchema,
   dateOfJoining: dateOfJoiningSchema,
   initialPassword: passwordSchema,
   salaryVisible: z.boolean().default(false),
-}).strict();
+}).strict().transform(({ employeeCode: _ignored, ...rest }) => rest);
 
 export const updateEmployeeSchema = z.object({
   name: nameSchema.optional(),
   designation: designationSchema.optional(),
   dateOfBirth: dateOfBirthSchema.optional(),
   dateOfJoining: dateOfJoiningSchema.optional(),
-  employeeCode: employeeCodeSchema.optional(),
+  employeeCode: ignoredEmployeeCode,
   email: emailSchema.optional(),
   salaryVisible: z.boolean().optional(),
   aadhaar: aadhaarSchema.optional(),
-}).strict().refine(
+}).strict().transform(({ employeeCode: _ignored, ...rest }) => rest).refine(
   (value) => Object.keys(value).length > 0,
   { message: 'At least one field is required.' },
 );

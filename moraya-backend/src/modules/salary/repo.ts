@@ -343,27 +343,6 @@ export async function getEmployeeForSalary(
   };
 }
 
-export async function findActiveSalaryRecord(
-  db: SupabaseClient,
-  employeeId: string,
-  periodMonth: string,
-): Promise<boolean> {
-  const { data, error } = await db
-    .from('salary_records')
-    .select('id')
-    .eq('employee_id', employeeId)
-    .eq('period_month', periodMonth)
-    .neq('status', 'CANCELLED')
-    .limit(1)
-    .maybeSingle();
-
-  if (error) {
-    throw fromSupabaseError(error);
-  }
-
-  return data !== null;
-}
-
 export interface CreateSalaryRecordInput {
   employeeId: string;
   periodMonth: string;
@@ -395,19 +374,6 @@ export async function insertSalaryRow(
     .single();
 
   if (error) {
-    if (error.code === '23505') {
-      throw new AppError(
-        'DUPLICATE',
-        409,
-        'A salary record for this month already exists.',
-        {
-          periodMonth: [
-            'A salary record for this month already exists.',
-          ],
-        },
-      );
-    }
-
     throw fromSupabaseError(error);
   }
 

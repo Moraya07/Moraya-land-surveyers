@@ -611,7 +611,7 @@ export async function getSettingsValues(
   const { data, error } = await db
     .from('settings')
     .select('key,value')
-    .in('key', ['company', 'bank', 'invoice']);
+    .in('key', ['company', 'bank', 'invoice', 'signature']);
 
   if (error) {
     throw fromSupabaseError(error);

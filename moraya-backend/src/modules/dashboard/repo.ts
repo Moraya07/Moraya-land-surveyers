@@ -38,6 +38,7 @@ const WORK_SELECT = `
     expense_no,
     amount_paise,
     category,
+    categories,
     status
   )
 `;
@@ -49,6 +50,7 @@ const EXPENSE_SELECT = `
   expense_date,
   amount_paise,
   category,
+  categories,
   remarks,
   status,
   void_reason,
@@ -400,30 +402,33 @@ export async function getWorkerExpenses(
   );
 }
 
+/** The latest salary month, with all of that month's entries added up. */
 export async function getLatestWorkerSalary(
   db: SupabaseClient,
   employeeId: string,
 ): Promise<DashboardRow | null> {
-  const result = await db
-    .from('salary_records')
-    .select('period_month, amount_paise, status')
-    .eq('employee_id', employeeId)
-    .neq('status', 'CANCELLED')
-    .order('period_month', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const rows = await fetchRows(
+    db
+      .from('salary_records')
+      .select('period_month, amount_paise, status')
+      .eq('employee_id', employeeId)
+      .neq('status', 'CANCELLED')
+      .order('period_month', { ascending: false })
+      .limit(100),
+  ) as unknown as { period_month: string; amount_paise: number; status: string }[];
 
-  if (result.error) {
-    throw fromSupabaseError(result.error);
-  }
+  const latest = rows[0];
 
-  if (
-    typeof result.data !== 'object' ||
-    result.data === null ||
-    Array.isArray(result.data)
-  ) {
+  if (!latest) {
     return null;
   }
 
-  return result.data as DashboardRow;
+  const month = rows.filter((row) => row.period_month === latest.period_month);
+  const all = (status: string) => month.every((row) => row.status === status);
+
+  return {
+    period_month: latest.period_month,
+    amount_paise: month.reduce((total, row) => total + Number(row.amount_paise), 0),
+    status: all('PAID') ? 'PAID' : all('PENDING') ? 'PENDING' : 'PARTIALLY_PAID',
+  } as unknown as DashboardRow;
 }

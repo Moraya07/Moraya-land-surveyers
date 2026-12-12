@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ExpenseCategory, VerificationStatus } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
+import { categoriesFromRow, resolveCategoryFilter } from '../../lib/categories';
 import type { ExpenseListQuery } from './schemas';
 
 export interface ExpenseListItem {
@@ -11,7 +12,9 @@ export interface ExpenseListItem {
   workEntryNo: string;
   expenseDate: string;
   amountPaise: number;
+  /** Primary (first) category, kept for older clients. */
   category: ExpenseCategory;
+  categories: ExpenseCategory[];
   remarks: string | null;
   status: VerificationStatus;
   voidReason: string | null;
@@ -101,6 +104,7 @@ interface ExpenseDbRow {
   expense_date: string;
   amount_paise: number;
   category: ExpenseCategory;
+  categories?: ExpenseCategory[] | null;
   remarks: string | null;
   status: VerificationStatus;
   void_reason: string | null;
@@ -150,7 +154,8 @@ export function mapExpenseRow(row: ExpenseDbRow): ExpenseRecord {
     workEntryNo: workEntry.entry_no,
     expenseDate: row.expense_date,
     amountPaise: Number(row.amount_paise),
-    category: row.category,
+    category: categoriesFromRow(row)[0] ?? row.category,
+    categories: categoriesFromRow(row),
     remarks: row.remarks,
     status: row.status,
     voidReason: row.void_reason,
@@ -242,9 +247,13 @@ export async function listExpenseRows(
     totalsQuery = totalsQuery.eq('employee_id', query.employeeId);
   }
 
-  if (query.category) {
-    listQuery = listQuery.eq('category', query.category);
-    totalsQuery = totalsQuery.eq('category', query.category);
+  // Match if ANY of the expense's categories is selected. One row per
+  // expense, so totals never count an expense twice.
+  const categoryFilter = resolveCategoryFilter(query);
+
+  if (categoryFilter) {
+    listQuery = listQuery.overlaps('categories', categoryFilter);
+    totalsQuery = totalsQuery.overlaps('categories', categoryFilter);
   }
 
   if (query.from) {

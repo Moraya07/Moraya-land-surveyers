@@ -16,6 +16,7 @@ import {
 import {
   siteIdParamSchema,
   siteListQuerySchema,
+  siteClientsQuerySchema,
   createSiteSchema,
   updateSiteSchema,
   updateSiteStatusSchema,
@@ -38,9 +39,11 @@ import {
 
 export const sitesRoutes = new Hono<AppEnv>();
 
-// GET /api/sites/clients
+// GET /api/sites/clients            -> all clients (old behaviour)
+// GET /api/sites/clients?siteId=... -> only the clients of that site ([] if none)
 sitesRoutes.get('/clients', requireAdmin(), async (c) => {
-  const clients = await getSiteClients(c.var.db);
+  const { siteId } = parseQuery(c, siteClientsQuerySchema);
+  const clients = await getSiteClients(c.var.db, siteId);
   return ok(c, clients);
 });
 

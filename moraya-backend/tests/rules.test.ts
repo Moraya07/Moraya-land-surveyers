@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors';
 
 import {
-  assertCanReview,
 } from '../src/modules/verification/service';
 
 import {
@@ -30,23 +29,7 @@ import {
   computeNetBalance,
 } from '../src/reports/financial';
 
-import type { AuthContext } from '../src/types/env';
-
 const FIXED_NOW = new Date('2026-10-06T20:00:00.000Z');
-
-function makeAuth(employeeId: string): AuthContext {
-  return {
-    userId: `user-${employeeId}`,
-    employeeId,
-    employeeCode: 'EMP001',
-    name: 'Test Employee',
-    email: 'test@example.com',
-    role: 'SUB_ADMIN',
-    status: 'ACTIVE',
-    permissions: [],
-    salaryVisible: true,
-  };
-}
 
 function expectErrorCode(
   action: () => void,
@@ -65,45 +48,6 @@ function expectErrorCode(
 }
 
 describe('business rule helpers', () => {
-  describe('assertCanReview', () => {
-    it('rejects reviewing an entry submitted by the caller as surveyor', () => {
-      const auth = makeAuth('employee-1');
-
-      expectErrorCode(
-        () =>
-          assertCanReview(auth, {
-            surveyorId: 'employee-1',
-            createdBy: 'employee-2',
-          }),
-        'SELF_VERIFY',
-      );
-    });
-
-    it('rejects reviewing an entry created by the caller', () => {
-      const auth = makeAuth('employee-1');
-
-      expectErrorCode(
-        () =>
-          assertCanReview(auth, {
-            surveyorId: 'employee-2',
-            createdBy: 'employee-1',
-          }),
-        'SELF_VERIFY',
-      );
-    });
-
-    it('allows reviewing an entry created by another employee', () => {
-      const auth = makeAuth('employee-1');
-
-      expect(() =>
-        assertCanReview(auth, {
-          surveyorId: 'employee-2',
-          createdBy: 'employee-3',
-        }),
-      ).not.toThrow();
-    });
-  });
-
   describe('normalizeIncomeAmounts', () => {
     it('sets received amount to zero for PENDING income', () => {
       expect(

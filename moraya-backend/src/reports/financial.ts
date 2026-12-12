@@ -8,6 +8,7 @@ import {
   type ReportDefinition,
   type ReportResult,
 } from './core';
+import { ADVANCE_NOTE, fetchAdvanceRows } from './advances';
 
 interface SiteRelation {
   id: string;
@@ -502,6 +503,7 @@ async function buildOverallFinancialSummary(
     expenseRows,
     salaryRows,
     invoiceRows,
+    advanceRows,
   ] = await Promise.all([
     fetchIncomeRows(
       ctx.db,
@@ -522,7 +524,16 @@ async function buildOverallFinancialSummary(
       ctx.filters.to,
       ctx.filters,
     ),
+    ctx.filters.siteId
+      ? Promise.resolve([])
+      : fetchAdvanceRows(ctx.db, ctx.filters),
   ]);
+
+  // Shown for information only: it does not change any salary figure or balance.
+  const advancePaise = advanceRows.reduce(
+    (total, row) => total + Number(row.amount_paise),
+    0,
+  );
 
   const { totals: siteTotals } = calculateSiteTotals(
     incomeRows,
@@ -601,6 +612,10 @@ async function buildOverallFinancialSummary(
       amountPaise: salaryExcluded ? 0 : salaryPendingPaise,
     },
     {
+      line: 'Advance Given (not part of salary)',
+      amountPaise: advancePaise,
+    },
+    {
       line: 'Invoiced (issued invoices)',
       amountPaise: invoicedPaise,
     },
@@ -610,7 +625,7 @@ async function buildOverallFinancialSummary(
     },
   ];
 
-  const notes = [SALARY_PERIOD_NOTE];
+  const notes = [SALARY_PERIOD_NOTE, ADVANCE_NOTE];
 
   if (salaryExcluded) {
     notes.push(SITE_SALARY_NOTE);

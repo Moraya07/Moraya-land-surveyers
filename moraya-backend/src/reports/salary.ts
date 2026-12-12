@@ -10,6 +10,11 @@ import {
   type ReportDefinition,
   type ReportResult,
 } from './core';
+import {
+  ADVANCE_NOTE,
+  fetchAdvanceRows,
+  type AdvanceRow,
+} from './advances';
 
 interface EmployeeRow {
   id: string;
@@ -60,7 +65,8 @@ const SALARY_COLUMNS: ReportColumn[] = [
   { key: 'amountPaise', label: 'Salary Amount', align: 'right', type: 'money' },
   { key: 'paidAmountPaise', label: 'Paid Amount', align: 'right', type: 'money' },
   { key: 'pendingPaise', label: 'Pending Amount', align: 'right', type: 'money' },
-  { key: 'creditedDate', label: 'Credited Date', align: 'left', type: 'date' },
+  { key: 'advancePaise', label: 'Advance', align: 'right', type: 'money' },
+  { key: 'creditedDate', label: 'Date', align: 'left', type: 'date' },
   { key: 'remarks', label: 'Remarks', align: 'left', type: 'text' },
 ];
 
@@ -72,12 +78,14 @@ const OVERALL_SALARY_COLUMNS: ReportColumn[] = [
   { key: 'amountPaise', label: 'Salary Amount', align: 'right', type: 'money' },
   { key: 'paidAmountPaise', label: 'Paid Amount', align: 'right', type: 'money' },
   { key: 'pendingPaise', label: 'Pending Amount', align: 'right', type: 'money' },
+  { key: 'advancePaise', label: 'Advance', align: 'right', type: 'money' },
 ];
 
 const SALARY_EXPENSE_COLUMNS: ReportColumn[] = [
   { key: 'period', label: 'Period', align: 'left', type: 'text' },
   { key: 'salaryAmountPaise', label: 'Salary Amount', align: 'right', type: 'money' },
   { key: 'salaryPaidPaise', label: 'Salary Paid', align: 'right', type: 'money' },
+  { key: 'advancePaise', label: 'Advance', align: 'right', type: 'money' },
   { key: 'verifiedExpensePaise', label: 'Verified Expense', align: 'right', type: 'money' },
   { key: 'pendingExpensePaise', label: 'Pending Expense', align: 'right', type: 'money' },
 ];
@@ -254,6 +262,10 @@ async function fetchSalaryRows(
   });
 }
 
+function sumAdvances(rows: AdvanceRow[]): number {
+  return rows.reduce((total, row) => total + Number(row.amount_paise), 0);
+}
+
 function salaryStatusParts(
   filters: ReportContext['filters'],
 ): {
@@ -319,17 +331,39 @@ async function buildIndividualEmployeeSalary(
     ),
   ]);
 
+  // Advances have no payment status, so a status filter leaves them out.
+  const advances = ctx.filters.status
+    ? []
+    : await fetchAdvanceRows(ctx.db, ctx.filters, employeeId);
+
   const totals = sumSalary(rows);
 
-  const resultRows = rows.map((row) => ({
+  const salaryResultRows = rows.map((row) => ({
     period: row.period_month,
     status: row.status,
     amountPaise: Number(row.amount_paise),
     paidAmountPaise: Number(row.paid_amount_paise),
     pendingPaise: salaryPending(row),
+    advancePaise: null,
     creditedDate: row.credited_date,
     remarks: row.remarks,
   }));
+
+  // Each advance is its own row, with only the Advance column filled.
+  const advanceResultRows = advances.map((advance) => ({
+    period: advance.advance_date.slice(0, 7),
+    status: null,
+    amountPaise: null,
+    paidAmountPaise: null,
+    pendingPaise: null,
+    advancePaise: Number(advance.amount_paise),
+    creditedDate: advance.advance_date,
+    remarks: advance.note,
+  }));
+
+  const resultRows = [...salaryResultRows, ...advanceResultRows].sort(
+    (a, b) => a.period.localeCompare(b.period),
+  );
 
   const statusParts = salaryStatusParts(ctx.filters);
 
@@ -348,9 +382,10 @@ async function buildIndividualEmployeeSalary(
         amountPaise: totals.amountPaise,
         paidAmountPaise: totals.paidAmountPaise,
         pendingPaise: totals.pendingPaise,
+        advancePaise: sumAdvances(advances),
       },
       pending: buildSalaryPending(rows),
-      notes: statusParts.notes,
+      notes: [...statusParts.notes, ADVANCE_NOTE],
     },
   );
 }
@@ -395,38 +430,59 @@ async function buildOverallSalary(
     },
   );
 
-  const grouped = new Map<
-    string,
-    {
-      employee: EmployeeRow;
-      months: number;
-      amountPaise: number;
-      paidAmountPaise: number;
-      pendingPaise: number;
+  const advances = ctx.filters.status
+    ? []
+    : await fetchAdvanceRows(ctx.db, ctx.filters, ctx.filters.employeeId);
+
+  interface Group {
+    employee: EmployeeRow;
+    months: Set<string>;
+    amountPaise: number;
+    paidAmountPaise: number;
+    pendingPaise: number;
+    advancePaise: number;
+  }
+
+  const grouped = new Map<string, Group>();
+
+  const groupFor = (employee: EmployeeRow): Group => {
+    let group = grouped.get(employee.id);
+
+    if (!group) {
+      group = {
+        employee,
+        months: new Set(),
+        amountPaise: 0,
+        paidAmountPaise: 0,
+        pendingPaise: 0,
+        advancePaise: 0,
+      };
+      grouped.set(employee.id, group);
     }
-  >();
+
+    return group;
+  };
 
   for (const row of rows) {
-    const employee = employeeFromSalary(row);
-    const existing = grouped.get(employee.id);
+    const group = groupFor(employeeFromSalary(row));
 
-    const group = existing ?? {
-      employee,
-      months: 0,
-      amountPaise: 0,
-      paidAmountPaise: 0,
-      pendingPaise: 0,
-    };
-
-    group.months += 1;
+    group.months.add(row.period_month);
 
     if (row.status !== 'CANCELLED') {
       group.amountPaise += Number(row.amount_paise);
       group.paidAmountPaise += Number(row.paid_amount_paise);
       group.pendingPaise += salaryPending(row);
     }
+  }
 
-    grouped.set(employee.id, group);
+  for (const advance of advances) {
+    const employee = firstRelation(advance.employee);
+
+    if (!employee) {
+      throw AppError.internal();
+    }
+
+    groupFor(employee).advancePaise += Number(advance.amount_paise);
   }
 
   const groupedRows = [...grouped.values()].sort(
@@ -438,10 +494,11 @@ async function buildOverallSalary(
     employee: group.employee.name,
     employeeCode: group.employee.employee_code,
     designation: group.employee.designation,
-    months: group.months,
+    months: group.months.size,
     amountPaise: group.amountPaise,
     paidAmountPaise: group.paidAmountPaise,
     pendingPaise: group.pendingPaise,
+    advancePaise: group.advancePaise,
   }));
 
   const totals = resultRows.reduce(
@@ -452,12 +509,14 @@ async function buildOverallSalary(
         accumulator.paidAmountPaise + row.paidAmountPaise,
       pendingPaise:
         accumulator.pendingPaise + row.pendingPaise,
+      advancePaise: accumulator.advancePaise + row.advancePaise,
     }),
     {
       months: 0,
       amountPaise: 0,
       paidAmountPaise: 0,
       pendingPaise: 0,
+      advancePaise: 0,
     },
   );
 
@@ -475,7 +534,7 @@ async function buildOverallSalary(
       rows: resultRows,
       totals,
       pending: buildSalaryPending(rows),
-      notes: statusParts.notes,
+      notes: [...statusParts.notes, ADVANCE_NOTE],
     },
   );
 }
@@ -507,7 +566,7 @@ async function buildEmployeeSalaryExpenseSummary(
     );
   }
 
-  const [employee, salaryRows, expenseRows] = await Promise.all([
+  const [employee, salaryRows, expenseRows, advanceRows] = await Promise.all([
     getEmployee(ctx.db, employeeId),
 
     fetchRows<SalaryRow>(async (from, to) => {
@@ -547,6 +606,8 @@ async function buildEmployeeSalaryExpenseSummary(
         error: result.error,
       };
     }),
+
+    fetchAdvanceRows(ctx.db, ctx.filters, employeeId),
   ]);
 
   const salaryByMonth = new Map<
@@ -593,6 +654,17 @@ async function buildEmployeeSalaryExpenseSummary(
     expensesByMonth.set(month, existing);
   }
 
+  const advancesByMonth = new Map<string, number>();
+
+  for (const advance of advanceRows) {
+    const month = advance.advance_date.slice(0, 7);
+
+    advancesByMonth.set(
+      month,
+      (advancesByMonth.get(month) ?? 0) + Number(advance.amount_paise),
+    );
+  }
+
   const resultRows = months.map((period) => {
     const salary = salaryByMonth.get(period);
     const expenses = expensesByMonth.get(period);
@@ -601,6 +673,7 @@ async function buildEmployeeSalaryExpenseSummary(
       period,
       salaryAmountPaise: salary?.amountPaise ?? 0,
       salaryPaidPaise: salary?.paidPaise ?? 0,
+      advancePaise: advancesByMonth.get(period) ?? 0,
       verifiedExpensePaise: expenses?.verifiedPaise ?? 0,
       pendingExpensePaise: expenses?.pendingPaise ?? 0,
     };
@@ -612,6 +685,7 @@ async function buildEmployeeSalaryExpenseSummary(
         accumulator.salaryAmountPaise + row.salaryAmountPaise,
       salaryPaidPaise:
         accumulator.salaryPaidPaise + row.salaryPaidPaise,
+      advancePaise: accumulator.advancePaise + row.advancePaise,
       verifiedExpensePaise:
         accumulator.verifiedExpensePaise +
         row.verifiedExpensePaise,
@@ -622,6 +696,7 @@ async function buildEmployeeSalaryExpenseSummary(
     {
       salaryAmountPaise: 0,
       salaryPaidPaise: 0,
+      advancePaise: 0,
       verifiedExpensePaise: 0,
       pendingExpensePaise: 0,
     },
@@ -642,6 +717,7 @@ async function buildEmployeeSalaryExpenseSummary(
       pending: {
         pendingExpensePaise: totals.pendingExpensePaise,
       },
+      notes: [ADVANCE_NOTE],
     },
   );
 }

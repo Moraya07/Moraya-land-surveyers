@@ -13,6 +13,7 @@ import {
 } from '../reports/routes';
 import { getReport } from '../reports/registry';
 import { getSettings } from '../modules/settings/service';
+import { loadSignatureImage, type SignatureImage } from '../modules/settings/signature';
 
 import {
   renderInvoicePdf,
@@ -137,6 +138,7 @@ function parseInvoiceId(value: string): string {
 function invoicePrintData(
   row: InvoiceExportRow,
   settings: Awaited<ReturnType<typeof getSettings>>,
+  signatureImage: SignatureImage | null,
 ): InvoicePrintData {
   if (!row.site) {
     throw AppError.internal();
@@ -165,6 +167,7 @@ function invoicePrintData(
       address: settings.company.address,
       mobiles: settings.company.mobiles,
       pan: settings.company.pan,
+      email: settings.company.email,
       gstin: settings.company.gstin,
     },
     bank: {
@@ -185,6 +188,7 @@ function invoicePrintData(
     visitDates,
     contactNote: settings.invoice.contactNote,
     signatoryLabel: settings.invoice.signatoryLabel,
+    signatureImage,
     status: row.status,
   };
 }
@@ -234,6 +238,10 @@ exportRoutes.get(
         email: settings.company.email,
         gstin: settings.company.gstin,
       },
+      bank: settings.bank,
+      signature: settings.signature,
+      contactNote: settings.invoice.contactNote,
+      signatureImage: await loadSignatureImage(c.get('db')),
     };
 
     let bytes: Uint8Array;
@@ -311,7 +319,11 @@ exportRoutes.get(
     let bytes: Uint8Array;
 
     try {
-      const data = invoicePrintData(row, settings);
+      const data = invoicePrintData(
+        row,
+        settings,
+        await loadSignatureImage(c.get('db')),
+      );
 
       if (format !== 'pdf') {
         throw AppError.validation({

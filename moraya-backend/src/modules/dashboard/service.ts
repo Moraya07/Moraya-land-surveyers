@@ -8,6 +8,7 @@ import type {
 } from '../../types/env';
 import { hasPermission } from '../../middleware/rbac';
 import { resolvePeriod } from '../../lib/dates';
+import { categoriesFromRow } from '../../lib/categories';
 
 import {
   countActiveEmployees,
@@ -58,6 +59,7 @@ type WorkEntryListItem = {
     expenseNo: string;
     amountPaise: number;
     category: string;
+    categories: string[];
     status: VerificationStatus;
   } | null;
   remarks: string | null;
@@ -76,6 +78,7 @@ type ExpenseListItem = {
   expenseDate: string;
   amountPaise: number;
   category: string;
+  categories: string[];
   remarks: string | null;
   status: VerificationStatus;
   voidReason: string | null;
@@ -211,7 +214,8 @@ function mapWorkEntry(row: DashboardRow): WorkEntryListItem {
           id: stringValue(expense, 'id'),
           expenseNo: stringValue(expense, 'expense_no'),
           amountPaise: numberValue(expense, 'amount_paise'),
-          category: stringValue(expense, 'category'),
+          category: categoriesFromRow(expense)[0] ?? 'OTHER',
+          categories: categoriesFromRow(expense),
           status: stringValue(
             expense,
             'status',
@@ -242,7 +246,8 @@ function mapExpense(row: DashboardRow): ExpenseListItem {
       : '',
     expenseDate: stringValue(row, 'expense_date'),
     amountPaise: numberValue(row, 'amount_paise'),
-    category: stringValue(row, 'category'),
+    category: categoriesFromRow(row)[0] ?? 'OTHER',
+    categories: categoriesFromRow(row),
     remarks: nullableString(row, 'remarks'),
     status: stringValue(
       row,

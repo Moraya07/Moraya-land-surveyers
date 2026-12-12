@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Permission, Role } from '../../types/env';
 import { PERMISSIONS } from '../../types/env';
+import { formatEmployeeCode } from '../../lib/employeeCode';
 import { AppError } from '../../lib/errors';
 import { maskAadhaar } from '../../lib/crypto';
 import type { EmployeeListQuery } from './schemas';
@@ -176,9 +177,20 @@ export async function listEmployees(
 
   if (query.q) {
     const pattern = `%${escapeIlike(query.q)}%`;
-    request = request.or(
-      `name.ilike.${pattern},employee_code.ilike.${pattern},email.ilike.${pattern}`,
-    );
+    const clauses = [
+      `name.ilike.${pattern}`,
+      `employee_code.ilike.${pattern}`,
+      `email.ilike.${pattern}`,
+    ];
+
+    // "emp5", "EMP-5" or "emp 005" also find EMP-005.
+    const empNumber = /^emp[\s-]?0*(\d+)$/i.exec(query.q.trim());
+
+    if (empNumber?.[1]) {
+      clauses.push(`employee_code.eq.${formatEmployeeCode(Number(empNumber[1]))}`);
+    }
+
+    request = request.or(clauses.join(','));
   }
 
   const { data, error, count } = await request
@@ -239,6 +251,38 @@ export async function findDuplicateEmployee(
   return (data?.length ?? 0) > 0;
 }
 
+/** Every employee_code in the table (all statuses), read in pages of 1000. */
+export async function listAllEmployeeCodes(
+  db: SupabaseClient,
+): Promise<string[]> {
+  const pageSize = 1000;
+  const codes: string[] = [];
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await db
+      .from('employees')
+      .select('employee_code')
+      .order('employee_code', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      throw AppError.internal();
+    }
+
+    const rows = (data ?? []) as Array<{ employee_code: string }>;
+
+    for (const row of rows) {
+      codes.push(row.employee_code);
+    }
+
+    if (rows.length < pageSize) {
+      return codes;
+    }
+  }
+}
+
+export const EMPLOYEE_CODE_TAKEN = 'EMPLOYEE_CODE_TAKEN';
+
 export async function insertEmployee(
   db: SupabaseClient,
   values: {
@@ -266,6 +310,16 @@ export async function insertEmployee(
 
   if (error || !data) {
     if (error?.code === '23505') {
+      // Lost a race for the same EMP-### number: the caller picks the next free one.
+      const text = `${error.message ?? ''} ${error.details ?? ''}`;
+
+      if (text.includes('employee_code')) {
+        throw AppError.conflict(
+          'That employee ID was just taken.',
+          EMPLOYEE_CODE_TAKEN,
+        );
+      }
+
       throw AppError.conflict(
         'An employee with these details already exists.',
         'DUPLICATE',

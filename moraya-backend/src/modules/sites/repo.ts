@@ -214,22 +214,34 @@ export async function updateSiteStatus(
   return data as SiteRow;
 }
 
+/**
+ * Client names for a dropdown. A client is the `client_name` of a site.
+ * With `siteId` only that site's client is returned (an unknown site, or a
+ * site with no client name, gives an empty list - never an error).
+ * Without `siteId` the old behaviour stays: every distinct client name.
+ */
 export async function listClientNames(
   db: SupabaseClient,
+  siteId?: string,
 ): Promise<string[]> {
-  const { data, error } = await db
+  let request = db
     .from('sites')
     .select('client_name')
-    .order('client_name', { ascending: true })
-    .range(0, 4999);
+    .order('client_name', { ascending: true });
+
+  if (siteId) {
+    request = request.eq('id', siteId);
+  }
+
+  const { data, error } = await request.range(0, 4999);
 
   if (error) throw error;
 
   const names = new Set<string>();
 
   for (const row of data ?? []) {
-    const value = (row as { client_name: string }).client_name;
-    if (value.trim()) names.add(value);
+    const value = (row as { client_name: string | null }).client_name;
+    if (typeof value === 'string' && value.trim()) names.add(value.trim());
   }
 
   return [...names].sort((a, b) => a.localeCompare(b, 'en'));
@@ -243,7 +255,7 @@ export async function getWorkRows(
   let request = db
     .from('work_entries')
     .select(
-      '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,status)',
+      '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status)',
       { count: 'exact' },
     )
     .eq('site_id', siteId);

@@ -16,10 +16,11 @@ import { workActionsRoutes } from './modules/verification/actionsRoutes';
 import { expensesRoutes } from './modules/expenses/routes';
 import { incomeRoutes } from './modules/income/routes';
 import { salaryRoutes } from './modules/salary/routes';
+import { advanceRoutes } from './modules/advances/routes';
 import { invoicesRoutes } from './modules/invoices/routes';
 import { workerRoutes } from './modules/worker/routes';
 import { dashboardRoutes } from './modules/dashboard/routes';
-import { settingsRoutes } from './modules/settings/routes';
+import { settingsRoutes, signatureRoutes } from './modules/settings/routes';
 import { auditRoutes } from './modules/audit/routes';
 import { reportsRoutes } from './reports/routes';
 import { exportRoutes } from './export/routes';
@@ -48,6 +49,7 @@ export function registerRoutes(app: Hono<AppEnv>): void {
   app.route('/api/expenses', expensesRoutes);
   app.route('/api/income', incomeRoutes);
   app.route('/api/salary', salaryRoutes);
+  app.route('/api/advances', advanceRoutes);
   app.route('/api/invoices', invoicesRoutes);
   app.route('/api/worker', workerRoutes);
 
@@ -55,6 +57,7 @@ export function registerRoutes(app: Hono<AppEnv>): void {
   // dashboardRoutes: /api/admin/dashboard, /api/worker/dashboard
   app.route('/api', dashboardRoutes);
   app.route('/api/settings', settingsRoutes);
+  app.route('/api/signature', signatureRoutes);
   app.route('/api/audit-logs', auditRoutes);
   app.route('/api/reports', reportsRoutes);
   // exportRoutes: /api/reports/:reportKey/export, /api/invoices/:id/export

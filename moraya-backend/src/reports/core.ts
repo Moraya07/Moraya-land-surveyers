@@ -33,6 +33,16 @@ export interface ReportCompany {
   gstin: string | null;
 }
 
+/** Bank details printed at the bottom of reports (same fields as the bill sheet). */
+export interface ReportBank {
+  accountHolder: string;
+  bankName: string;
+  accountNumber: string;
+  ifsc: string;
+  branch: string;
+  upiId: string | null;
+}
+
 export interface ReportResult {
   reportKey: string;
   title: string;
@@ -55,6 +65,14 @@ export interface ReportResult {
   notes: string[];
   /** Added by the report routes; builders do not set it. */
   company?: ReportCompany;
+  /** Added by the report routes: bank details. */
+  bank?: ReportBank;
+  /** Added by the report routes (JSON): signature image info. The image: GET /api/signature. */
+  signature?: { contentType: string; updatedAt: string } | null;
+  /** Added by the report routes: the footer note (invoice contact note from Settings). */
+  contactNote?: string;
+  /** Added by the export route only: the signature image bytes for PDF / Excel. */
+  signatureImage?: { contentType: string; bytes: Uint8Array } | null;
 }
 
 export interface ReportContext {

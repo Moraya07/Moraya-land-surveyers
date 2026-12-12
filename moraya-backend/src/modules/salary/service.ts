@@ -11,7 +11,6 @@ import type {
 } from './schemas';
 import {
   cancelSalaryRow,
-  findActiveSalaryRecord,
   getEmployeeForSalary,
   getSalaryAuditRows,
   getSalaryRowById,
@@ -164,25 +163,6 @@ export async function createSalary(
     paidAmountPaise: input.paidAmountPaise,
     creditedDate: input.creditedDate,
   });
-
-  const duplicate = await findActiveSalaryRecord(
-    db,
-    input.employeeId,
-    input.periodMonth,
-  );
-
-  if (duplicate) {
-    throw new AppError(
-      'DUPLICATE',
-      409,
-      'A salary record for this month already exists.',
-      {
-        periodMonth: [
-          'A salary record for this month already exists.',
-        ],
-      },
-    );
-  }
 
   const salary = await insertSalaryRow(db, {
     employeeId: input.employeeId,

@@ -176,3 +176,28 @@ export function sumPaise(values: number[]): number {
 
   return total;
 }
+
+/**
+ * Amount as the bill sheet (INVOICE_MS_25.xlsx) shows it: plain digits, no
+ * thousands separator, no currency sign (Excel "General").
+ *
+ * Examples: 3500000 -> "35000", 3500050 -> "35000.50", 0 -> "0".
+ */
+export function formatBillAmount(paise: number): string {
+  if (!Number.isSafeInteger(paise)) {
+    throw AppError.validation({
+      amountPaise: ['Amount must be a safe integer.'],
+    });
+  }
+
+  const negative = paise < 0;
+  const absolute = Math.abs(paise);
+  const rupees = Math.floor(absolute / 100);
+  const remainder = absolute % 100;
+  const text =
+    remainder === 0
+      ? String(rupees)
+      : `${rupees}.${String(remainder).padStart(2, '0')}`;
+
+  return negative ? `-${text}` : text;
+}

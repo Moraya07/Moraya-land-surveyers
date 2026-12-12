@@ -5,6 +5,7 @@ import {
   VERIFICATION_STATUSES,
 } from '../../types/env';
 import { dateSchema, timeSchema } from '../../lib/dates';
+import { categoriesSchema, categoryFilterSchema } from '../../lib/categories';
 
 const uuidSchema = z.string().uuid();
 
@@ -26,11 +27,18 @@ export const workerWorkListSchema = z.object({
   }
 });
 
+// An expense has a LIST of categories. Old clients still send one `category`;
+// it is turned into a list of one. If both are sent, `categories` wins.
+// A request with neither falls back to ['OTHER'] (the old default).
 export const workerExpenseSchema = z.object({
   amountPaise: z.number().int().min(1).max(10_000_000),
-  category: z.enum(EXPENSE_CATEGORIES).default('OTHER'),
+  categories: categoriesSchema.optional(),
+  category: z.enum(EXPENSE_CATEGORIES).optional(),
   remarks: z.string().trim().max(200).nullable().optional(),
-});
+}).transform(({ category, categories, ...rest }) => ({
+  ...rest,
+  categories: categories ?? [category ?? 'OTHER' as const],
+}));
 
 const workFields = {
   siteId: uuidSchema,
@@ -43,6 +51,9 @@ const workFields = {
 
 export const workerWorkCreateSchema = z.object({
   ...workFields,
+  // Admins only: the employee the work is recorded for (may be the admin).
+  // Left out = the caller themselves, exactly as before.
+  surveyorId: uuidSchema.optional(),
   asDraft: z.boolean().default(false),
 });
 
@@ -62,6 +73,7 @@ export const workerExpenseListSchema = z.object({
   status: z.enum(VERIFICATION_STATUSES).optional(),
   siteId: uuidSchema.optional(),
   category: z.enum(EXPENSE_CATEGORIES).optional(),
+  categories: categoryFilterSchema.optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
   page: z.coerce.number().int().positive().default(1),

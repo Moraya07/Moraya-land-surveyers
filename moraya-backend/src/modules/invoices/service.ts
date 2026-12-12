@@ -12,6 +12,7 @@ import type {
   UpdateInvoiceBody,
   VisitSuggestionQuery,
 } from './schemas';
+import { signatureInfoFromValue, type SignatureInfo } from '../settings/signature';
 import {
   cancelInvoiceDraftOrUnpaid,
   deleteInvoiceChildren,
@@ -525,6 +526,8 @@ export async function getInvoicePrintData(
   invoiceNoDisplay: string;
   contactNote: string;
   signatoryLabel: string;
+  /** Signature image info; the image is read from GET /api/signature. null = none. */
+  signature: SignatureInfo | null;
 }> {
   const [invoice, settings] = await Promise.all([
     getInvoice(db, id),
@@ -565,5 +568,6 @@ export async function getInvoicePrintData(
     invoiceNoDisplay: invoice.invoiceNo ?? 'DRAFT',
     contactNote: stringValue(invoiceSettings.contactNote),
     signatoryLabel: stringValue(invoiceSettings.signatoryLabel),
+    signature: signatureInfoFromValue(settings.signature),
   };
 }

@@ -1,6 +1,7 @@
 
 import type { ReportDefinition, ReportResult } from './core';
 import { fetchRows, buildResult } from './core';
+import { categoriesFromRow, categoryLabels } from '../lib/categories';
 
 type Relation<T> = T | T[] | null;
 
@@ -11,6 +12,7 @@ interface ExpenseDbRow {
   expense_date: string;
   amount_paise: number;
   category: string;
+  categories?: string[] | null;
   remarks: string | null;
   status: string;
   employee: Relation<{
@@ -394,7 +396,7 @@ export const expenseIncomeReports: ReportDefinition[] = [
             expenseNo: row.expense_no,
             employee: employee?.name ?? '',
             workEntryNo: workEntry?.entry_no ?? '',
-            category: row.category,
+            category: categoryLabels(categoriesFromRow(row)),
             remarks: row.remarks,
             expensePaise: money(row.amount_paise),
           };
@@ -475,7 +477,7 @@ export const expenseIncomeReports: ReportDefinition[] = [
             expenseNo: row.expense_no,
             site: site?.name ?? '',
             workEntryNo: workEntry?.entry_no ?? '',
-            category: row.category,
+            category: categoryLabels(categoriesFromRow(row)),
             remarks: row.remarks,
             expensePaise: money(row.amount_paise),
           };

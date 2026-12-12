@@ -27,6 +27,19 @@ describe('fromSupabaseError', () => {
     expect(error.code).toBe('DUPLICATE');
   });
 
+  it('maps NOT NULL / CHECK violations to a clear 422, not a 500', () => {
+    for (const code of ['23502', '23514']) {
+      const error = fromSupabaseError({
+        message: 'null value in column "expense_no"',
+        code,
+      });
+
+      expect(error.status).toBe(422);
+      expect(error.code).toBe('VALIDATION_ERROR');
+      expect(error.message).not.toContain('expense_no');
+    }
+  });
+
   it('maps unknown database errors to a generic 500', () => {
     const error = fromSupabaseError({
       message: 'private database connection details',

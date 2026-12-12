@@ -3,6 +3,7 @@ import type { AuthContext, Env } from '../../types/env';
 import { getAdminClient } from '../../lib/supabase';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
+import { nextEmployeeCode } from '../../lib/employeeCode';
 import {
   encryptAadhaar,
   decryptAadhaar,
@@ -18,6 +19,8 @@ import {
   findEmployeeById,
   findDuplicateEmployee,
   insertEmployee,
+  listAllEmployeeCodes,
+  EMPLOYEE_CODE_TAKEN,
   updateEmployee,
   getEmployeeDetail,
   listEmployees,
@@ -46,21 +49,12 @@ function duplicateError(
 async function assertNoDuplicates(
   db: SupabaseClient,
   values: {
-    employeeCode?: string;
     email?: string;
     aadhaarHash?: string;
   },
   excludeEmployeeId?: string,
 ): Promise<void> {
   const checks = await Promise.all([
-    values.employeeCode
-      ? findDuplicateEmployee(
-          db,
-          'employee_code',
-          values.employeeCode,
-          excludeEmployeeId,
-        )
-      : Promise.resolve(false),
     values.email
       ? findDuplicateEmployee(
           db,
@@ -81,19 +75,12 @@ async function assertNoDuplicates(
 
   if (checks[0]) {
     throw duplicateError(
-      'employeeCode',
-      'An employee with this employee code already exists.',
-    );
-  }
-
-  if (checks[1]) {
-    throw duplicateError(
       'email',
       'An employee with this email already exists.',
     );
   }
 
-  if (checks[2]) {
+  if (checks[1]) {
     throw duplicateError(
       'aadhaar',
       'An employee with this Aadhaar already exists.',
@@ -128,6 +115,44 @@ export async function getEmployee(
   return getEmployeeDetail(db, employeeId);
 }
 
+const MAX_CODE_ATTEMPTS = 10;
+
+/**
+ * Employee ID is made here, never taken from the client: the lowest unused
+ * EMP-### number. Safe for parallel creates: the database has a UNIQUE
+ * constraint on employee_code, so if two requests pick the same number only one
+ * insert wins; the other one re-reads the codes and takes the next free number.
+ */
+export async function insertWithNextCode(
+  db: SupabaseClient,
+  values: Omit<Parameters<typeof insertEmployee>[1], 'employee_code'>,
+) {
+  for (let attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt += 1) {
+    const employeeCode = nextEmployeeCode(await listAllEmployeeCodes(db));
+
+    try {
+      return await insertEmployee(db, { ...values, employee_code: employeeCode });
+    } catch (error) {
+      const taken = error instanceof AppError && error.code === EMPLOYEE_CODE_TAKEN;
+
+      if (!taken || attempt === MAX_CODE_ATTEMPTS) {
+        if (taken) {
+          throw AppError.conflict(
+            'Could not create a new employee ID. Please try again.',
+            'EMPLOYEE_CODE_BUSY',
+          );
+        }
+
+        throw error;
+      }
+
+      // Another request took this number first: loop and pick the next free one.
+    }
+  }
+
+  throw AppError.internal();
+}
+
 export async function createEmployee(
   env: Env,
   db: SupabaseClient,
@@ -137,7 +162,6 @@ export async function createEmployee(
   const aadhaarHash = await hashAadhaar(env, input.aadhaar);
 
   await assertNoDuplicates(db, {
-    employeeCode: input.employeeCode,
     email: input.email,
     aadhaarHash,
   });
@@ -176,9 +200,8 @@ export async function createEmployee(
   let employee;
 
   try {
-    employee = await insertEmployee(db, {
+    employee = await insertWithNextCode(db, {
       user_id: userId,
-      employee_code: input.employeeCode,
       name: input.name,
       aadhaar_enc: encryptedAadhaar,
       aadhaar_hash: aadhaarHash,
@@ -237,7 +260,6 @@ export async function editEmployee(
   await assertNoDuplicates(
     db,
     {
-      employeeCode: input.employeeCode,
       email: input.email,
       aadhaarHash,
     },
@@ -269,11 +291,6 @@ export async function editEmployee(
       column: 'date_of_joining',
       auditKey: 'dateOfJoining',
     },
-    {
-      inputKey: 'employeeCode',
-      column: 'employee_code',
-      auditKey: 'employeeCode',
-    },
     { inputKey: 'email', column: 'email', auditKey: 'email' },
     {
       inputKey: 'salaryVisible',
@@ -287,7 +304,6 @@ export async function editEmployee(
     designation: existing.designation,
     dateOfBirth: existing.date_of_birth,
     dateOfJoining: existing.date_of_joining,
-    employeeCode: existing.employee_code,
     email: existing.email,
     salaryVisible: existing.salary_visible,
   };

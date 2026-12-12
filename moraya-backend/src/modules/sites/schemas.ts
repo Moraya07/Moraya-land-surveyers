@@ -6,6 +6,11 @@ import { paiseSchema } from '../../lib/money';
 
 export const siteIdParamSchema = z.string().uuid();
 
+// GET /api/sites/clients?siteId=<uuid>  (siteId is optional: without it, all clients)
+export const siteClientsQuerySchema = z.object({
+  siteId: z.string().uuid().optional(),
+});
+
 export const siteListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   status: z.enum(SITE_STATUSES).optional(),

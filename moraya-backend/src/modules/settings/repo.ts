@@ -15,7 +15,7 @@ export async function getSettingsRows(
   const { data, error } = await db
     .from('settings')
     .select('key, value, updated_by, updated_at')
-    .in('key', ['company', 'bank', 'invoice']);
+    .in('key', ['company', 'bank', 'invoice', 'signature']);
 
   if (error) {
     throw fromSupabaseError(error);
@@ -51,4 +51,32 @@ export async function upsertSetting(
   }
 
   return data as unknown as SettingsRow;
+}
+
+export async function getSettingRow(
+  db: SupabaseClient,
+  key: string,
+): Promise<SettingsRow | null> {
+  const { data, error } = await db
+    .from('settings')
+    .select('key, value, updated_by, updated_at')
+    .eq('key', key)
+    .maybeSingle();
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  return (data as unknown as SettingsRow | null) ?? null;
+}
+
+export async function deleteSetting(
+  db: SupabaseClient,
+  key: string,
+): Promise<void> {
+  const { error } = await db.from('settings').delete().eq('key', key);
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
 }

@@ -25,7 +25,7 @@ const SELECT_WORK = `
   site:sites!site_id(id,name,location,client_name),
   surveyor:employees!surveyor_id(id,name,employee_code,designation),
   assistant:employees!assistant_id(id,name,employee_code,designation),
-  expense:expenses(id,expense_no,amount_paise,category,status)
+  expense:expenses(id,expense_no,amount_paise,category,categories,status)
 `;
 
 const PERSONAL_COLUMNS: ReportColumn[] = [
@@ -59,13 +59,27 @@ const SITE_COLUMNS: ReportColumn[] = [
   { key: 'remarks', label: 'Remarks', align: 'left', type: 'text' },
 ];
 
-const OVERALL_SITE_COLUMNS: ReportColumn[] = [
-  { key: 'site', label: 'Site', align: 'left', type: 'text' },
-  { key: 'clientName', label: 'Client', align: 'left', type: 'text' },
-  { key: 'workEntries', label: 'Work Entries', align: 'right', type: 'number' },
-  { key: 'visits', label: 'Visits', align: 'right', type: 'number' },
-  { key: 'expensePaise', label: 'Expense', align: 'right', type: 'money' },
-];
+/**
+ * Two reports share one builder (see buildOverallWorkSite):
+ * - "Overall Work by Site: Income + Expense": work, expense and income per site.
+ * - "Overall Work by Site": work and income per site, NO expense anywhere.
+ */
+function overallSiteColumns(includeExpense: boolean): ReportColumn[] {
+  const columns: ReportColumn[] = [
+    { key: 'site', label: 'Site', align: 'left', type: 'text' },
+    { key: 'clientName', label: 'Client', align: 'left', type: 'text' },
+    { key: 'workEntries', label: 'Work Entries', align: 'right', type: 'number' },
+    { key: 'visits', label: 'Visits', align: 'right', type: 'number' },
+  ];
+
+  if (includeExpense) {
+    columns.push({ key: 'expensePaise', label: 'Expense', align: 'right', type: 'money' });
+  }
+
+  columns.push({ key: 'incomePaise', label: 'Income', align: 'right', type: 'money' });
+
+  return columns;
+}
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -348,7 +362,19 @@ function pendingTotals(rows: Row[]): {
   };
 }
 
-function aggregateOverallSite(rows: Row[]): {
+/** Income received per site (cancelled income is never loaded). */
+interface SiteIncome {
+  id: string;
+  name: string;
+  clientName: string;
+  receivedPaise: number;
+}
+
+function aggregateOverallSite(
+  rows: Row[],
+  incomeBySite: Map<string, SiteIncome>,
+  includeExpense: boolean,
+): {
   rows: Row[];
   totals: Record<string, number>;
 } {
@@ -367,19 +393,24 @@ function aggregateOverallSite(rows: Row[]): {
     groups.set(id, group);
   }
 
+  // A site that has income but no work in the period still gets its row,
+  // so the income total is never lost.
+  for (const id of incomeBySite.keys()) {
+    if (!groups.has(id)) {
+      groups.set(id, []);
+    }
+  }
+
   const resultRows: Row[] = [];
   let workEntries = 0;
   let visits = 0;
   let totalExpense = 0;
+  let totalIncome = 0;
 
-  for (const [, siteRows] of groups) {
+  for (const [siteId, siteRows] of groups) {
     const first = siteRows[0];
-
-    if (!first) {
-      continue;
-    }
-
-    const site = siteOf(first);
+    const site = first ? siteOf(first) : null;
+    const income = incomeBySite.get(siteId);
 
     const count = siteRows.length;
     const siteVisits = new Set(
@@ -390,33 +421,43 @@ function aggregateOverallSite(rows: Row[]): {
       (sum, row) => sum + expensePaise(row),
       0,
     );
+    const siteIncome = income?.receivedPaise ?? 0;
 
-    resultRows.push({
-      site: str(site?.name),
-      clientName: str(site?.client_name),
+    const resultRow: Row = {
+      site: str(site?.name) || income?.name || '',
+      clientName: str(site?.client_name) || income?.clientName || '',
       workEntries: count,
       visits: siteVisits,
-      expensePaise: siteExpense,
-    });
+    };
+
+    if (includeExpense) {
+      resultRow.expensePaise = siteExpense;
+      totalExpense += siteExpense;
+    }
+
+    resultRow.incomePaise = siteIncome;
+    resultRows.push(resultRow);
 
     workEntries += count;
     visits += siteVisits;
-    totalExpense += siteExpense;
+    totalIncome += siteIncome;
   }
 
   resultRows.sort((a, b) =>
     str(a.site).localeCompare(str(b.site)),
   );
 
-  return {
-    rows: resultRows,
-    totals: {
-      workEntries,
-      visits,
-      expensePaise: totalExpense,
-    },
-  };
+  const totals: Record<string, number> = { workEntries, visits };
+
+  if (includeExpense) {
+    totals.expensePaise = totalExpense;
+  }
+
+  totals.incomePaise = totalIncome;
+
+  return { rows: resultRows, totals };
 }
+
 
 function employeeIdentity(
   row: Row,
@@ -555,8 +596,71 @@ function employeeAggregateRows(
   };
 }
 
-async function buildOverallWorkSite(
+/**
+ * Income received per site for the report period (income date inside the range,
+ * cancelled income left out). Same site + client filters as the work rows.
+ * Income does not belong to an employee, so with an employee or designation
+ * filter it is left out (and a note says so).
+ */
+async function loadIncomeBySite(
   ctx: ReportContext,
+): Promise<Map<string, SiteIncome>> {
+  const result = new Map<string, SiteIncome>();
+
+  if (ctx.filters.employeeId || ctx.filters.designation) {
+    return result;
+  }
+
+  const incomeRows = await fetchRows<Row>((from, to) => {
+    let query = ctx.db
+      .from('site_income')
+      .select(
+        'id,site_id,income_date,amount_paise,received_paise,status,site:sites!site_id!inner(id,name,client_name)',
+      )
+      .gte('income_date', ctx.filters.from)
+      .lte('income_date', ctx.filters.to)
+      .neq('status', 'CANCELLED');
+
+    if (ctx.filters.siteId) {
+      query = query.eq('site_id', ctx.filters.siteId);
+    }
+
+    return query
+      .order('income_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to);
+  });
+
+  for (const row of incomeRows) {
+    const site = siteOf(row);
+    const id = str(site?.id) || str(row.site_id);
+
+    if (!id) {
+      continue;
+    }
+
+    if (ctx.filters.client && str(site?.client_name) !== ctx.filters.client) {
+      continue;
+    }
+
+    const current = result.get(id) ?? {
+      id,
+      name: str(site?.name),
+      clientName: str(site?.client_name),
+      receivedPaise: 0,
+    };
+
+    current.receivedPaise += num(row.received_paise);
+    result.set(id, current);
+  }
+
+  return result;
+}
+
+async function buildOverallWorkSiteReport(
+  ctx: ReportContext,
+  includeExpense: boolean,
+  def: { key: string; title: string },
 ): Promise<ReportResult> {
   const status = selectedStatus(ctx.filters);
 
@@ -567,7 +671,8 @@ async function buildOverallWorkSite(
     ctx.filters,
   );
 
-  const aggregated = aggregateOverallSite(filtered);
+  const incomeBySite = await loadIncomeBySite(ctx);
+  const aggregated = aggregateOverallSite(filtered, incomeBySite, includeExpense);
 
   let pending: ReportResult['pending'] = null;
 
@@ -579,24 +684,56 @@ async function buildOverallWorkSite(
       ctx.filters,
     );
 
-    pending = pendingTotals(pendingFiltered);
+    const totals = pendingTotals(pendingFiltered);
+
+    pending = includeExpense
+      ? totals
+      : { workEntries: totals.workEntries };
   }
 
-  return buildResult(
-    {
-      key: 'overall-work-site',
-      title: 'Overall Work/Site Invoice',
-    },
-    ctx,
-    {
-      official: isOfficial(status),
-      columns: OVERALL_SITE_COLUMNS,
-      rows: aggregated.rows,
-      totals: aggregated.totals,
-      pending,
-      notes: reportNotes(status),
-    },
-  );
+  const notes = [
+    ...reportNotes(status),
+    'Income is the amount received in the period (cancelled income is left out).',
+  ];
+
+  if (ctx.filters.employeeId || ctx.filters.designation) {
+    notes.push(
+      'Income is not employee-specific, so it is left out when an employee or designation filter is used.',
+    );
+  }
+
+  return buildResult(def, ctx, {
+    official: isOfficial(status),
+    columns: overallSiteColumns(includeExpense),
+    rows: aggregated.rows,
+    totals: aggregated.totals,
+    pending,
+    notes,
+  });
+}
+
+export const OVERALL_WORK_SITE_INCOME_EXPENSE_TITLE =
+  'Overall Work by Site: Income + Expense';
+export const OVERALL_WORK_SITE_TITLE = 'Overall Work by Site';
+
+/** Old key kept on purpose: saved links and routes to the old report keep working. */
+async function buildOverallWorkSite(
+  ctx: ReportContext,
+): Promise<ReportResult> {
+  return buildOverallWorkSiteReport(ctx, true, {
+    key: 'overall-work-site',
+    title: OVERALL_WORK_SITE_INCOME_EXPENSE_TITLE,
+  });
+}
+
+/** New report: work and income only. No expense column, total, pending or note. */
+async function buildOverallWorkSiteNoExpense(
+  ctx: ReportContext,
+): Promise<ReportResult> {
+  return buildOverallWorkSiteReport(ctx, false, {
+    key: 'overall-work-site-no-expense',
+    title: OVERALL_WORK_SITE_TITLE,
+  });
 }
 
 async function buildPersonalEmployeeWork(
@@ -891,11 +1028,19 @@ async function buildSiteInvoice(
 export const workReports: ReportDefinition[] = [
   {
     key: 'overall-work-site',
-    title: 'Overall Work/Site Invoice',
+    title: OVERALL_WORK_SITE_INCOME_EXPENSE_TITLE,
     group: 'WORK',
-    permissions: [],
+    permissions: ['income_management'],
     requiredFilters: [],
     build: buildOverallWorkSite,
+  },
+  {
+    key: 'overall-work-site-no-expense',
+    title: OVERALL_WORK_SITE_TITLE,
+    group: 'WORK',
+    permissions: ['income_management'],
+    requiredFilters: [],
+    build: buildOverallWorkSiteNoExpense,
   },
   {
     key: 'personal-employee-work',

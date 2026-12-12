@@ -1,7 +1,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { VerificationStatus } from '../../types/env';
+import type { ExpenseCategory, VerificationStatus } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
+import { categoriesFromRow } from '../../lib/categories';
 import type { VerificationQueueQuery } from './schemas';
 
 type DbRecord = Record<string, unknown>;
@@ -102,7 +103,9 @@ export interface WorkEntryListItem {
     id: string;
     expenseNo: string;
     amountPaise: number;
+    /** Primary (first) category, kept for older clients. */
     category: string;
+    categories: ExpenseCategory[];
     status: VerificationStatus;
   } | null;
   remarks: string | null;
@@ -168,7 +171,8 @@ function mapExpense(value: unknown): WorkEntryListItem['expense'] {
     id: requiredString(expense, 'id'),
     expenseNo: requiredString(expense, 'expense_no'),
     amountPaise: requiredNumber(expense, 'amount_paise'),
-    category: requiredString(expense, 'category'),
+    category: categoriesFromRow(expense)[0] ?? 'OTHER',
+    categories: categoriesFromRow(expense),
     status: requiredString(expense, 'status') as VerificationStatus,
   };
 }
@@ -280,7 +284,7 @@ export function mapWorkEntryVersion(
 }
 
 const WORK_ENTRY_SELECT =
-  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,status)';
+  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status)';
 
 async function fetchWorkEntryRow(
   db: SupabaseClient,
@@ -374,12 +378,11 @@ export async function getWorkEntryDetail(
 }
 
 const VERIFICATION_SELECT =
-  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,status)';
+  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status)';
 
 export async function listPendingVerificationRows(
   db: SupabaseClient,
   filters: VerificationQueueQuery,
-  currentEmployeeId: string,
 ): Promise<VerificationQueueResult> {
   const from = (filters.page - 1) * filters.pageSize;
   const to = from + filters.pageSize - 1;
@@ -414,17 +417,10 @@ export async function listPendingVerificationRows(
   }
 
   const rows = (data ?? []).map((value) => {
-    const row = asRecord(value);
-    const item = mapWorkEntryRow(row);
-
-    const surveyorId = requiredString(row, 'surveyor_id');
-    const createdBy = nullableString(row, 'created_by');
-
+    // Admins may review any entry, including their own.
     return {
-      ...item,
-      canVerify:
-        surveyorId !== currentEmployeeId &&
-        createdBy !== currentEmployeeId,
+      ...mapWorkEntryRow(asRecord(value)),
+      canVerify: true,
     };
   });
 

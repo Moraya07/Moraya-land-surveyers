@@ -103,6 +103,20 @@ export function fromSupabaseError(
     );
   }
 
+  // NOT NULL / CHECK violations: the request carried data the table rejects.
+  // Log the real error, but give the client a clear, safe message.
+  if (err.code === '23502' || err.code === '23514') {
+    console.error('[db-error]', {
+      code: err.code,
+      message: err.message,
+    });
+
+    return AppError.validation(
+      {},
+      'Some details are missing or not valid. Please check and try again.',
+    );
+  }
+
   if (err.code === 'PGRST116') {
     return AppError.notFound('Record');
   }

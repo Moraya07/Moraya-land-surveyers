@@ -18,6 +18,8 @@ export interface IncomeListItem {
   status: IncomeStatus;
   invoiceId: string | null;
   invoiceNo: string | null;
+  /** Set when this income is the visit rate of a submitted work entry. */
+  workEntryId: string | null;
   cancelReason: string | null;
   createdAt: string;
 }
@@ -57,6 +59,7 @@ interface DbIncomeRow {
   remarks: string | null;
   status: IncomeStatus;
   invoice_id: string | null;
+  work_entry_id?: string | null;
   cancel_reason: string | null;
   created_at: string;
   site: DbSite | null;
@@ -115,6 +118,7 @@ function mapIncomeRow(row: DbIncomeRow): IncomeRecord {
     status: row.status,
     invoiceId: row.invoice_id,
     invoiceNo: row.invoice?.invoice_no ?? null,
+    workEntryId: row.work_entry_id ?? null,
     cancelReason: row.cancel_reason,
     createdAt: row.created_at,
   };
@@ -137,6 +141,7 @@ export function toIncomeListItem(
     status: income.status,
     invoiceId: income.invoiceId,
     invoiceNo: income.invoiceNo,
+    workEntryId: income.workEntryId,
     cancelReason: income.cancelReason,
     createdAt: income.createdAt,
   };

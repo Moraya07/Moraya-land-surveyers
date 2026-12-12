@@ -210,6 +210,12 @@ reportsRoutes.get(
         email: settings.company.email,
         gstin: settings.company.gstin,
       },
+      bank: settings.bank,
+      signature: settings.signature,
+      contactNote:
+        typeof settings.invoice.contactNote === 'string'
+          ? settings.invoice.contactNote
+          : '',
     });
   },
 );

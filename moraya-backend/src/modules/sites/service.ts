@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext, SiteStatus } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
+import { categoriesFromRow } from '../../lib/categories';
 import { writeAudit } from '../../lib/audit';
 import { hasPermission } from '../../middleware/rbac';
 import {
@@ -105,7 +106,13 @@ function mapWorkItem(value: unknown): Record<string, unknown> {
   const assistant = getObject(value, 'assistant');
   const expense = getObject(value, 'expense');
 
-  const firstExpense = Array.isArray(expense) ? expense[0] : null;
+  // The embed is one-to-one, so PostgREST returns an object (older code
+  // expected an array). Accept both.
+  const firstExpense = Array.isArray(expense)
+    ? expense[0]
+    : typeof expense === 'object' && expense !== null
+      ? expense
+      : null;
 
   return {
     id: getString(value, 'id'),
@@ -132,7 +139,8 @@ function mapWorkItem(value: unknown): Record<string, unknown> {
       id: getString(firstExpense, 'id'),
       expenseNo: getString(firstExpense, 'expense_no'),
       amountPaise: getNumber(firstExpense, 'amount_paise'),
-      category: getString(firstExpense, 'category'),
+      category: categoriesFromRow(firstExpense)[0],
+      categories: categoriesFromRow(firstExpense),
       status: getString(firstExpense, 'status'),
     } : null,
     remarks: getString(value, 'remarks'),
@@ -156,7 +164,8 @@ function mapExpenseItem(value: unknown): Record<string, unknown> {
     workEntryNo: getString(workEntry, 'entry_no'),
     expenseDate: getString(value, 'expense_date'),
     amountPaise: getNumber(value, 'amount_paise'),
-    category: getString(value, 'category'),
+    category: categoriesFromRow(value)[0],
+    categories: categoriesFromRow(value),
     remarks: getString(value, 'remarks'),
     status: getString(value, 'status'),
     voidReason: getString(value, 'void_reason'),
@@ -420,9 +429,12 @@ export async function changeSiteStatus(
   }
 }
 
-export async function getSiteClients(db: SupabaseClient): Promise<string[]> {
+export async function getSiteClients(
+  db: SupabaseClient,
+  siteId?: string,
+): Promise<string[]> {
   try {
-    return await listClientNames(db);
+    return await listClientNames(db, siteId);
   } catch (error) {
     throw fromSupabaseError(error as { message: string; code?: string });
   }

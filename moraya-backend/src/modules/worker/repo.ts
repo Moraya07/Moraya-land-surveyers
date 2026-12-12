@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ExpenseCategory, VerificationStatus } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
+import { categoriesFromRow, resolveCategoryFilter } from '../../lib/categories';
 import type {
   WorkerWorkListQuery,
   WorkerExpenseListQuery,
@@ -24,7 +25,9 @@ export interface WorkerWorkItem {
     id: string;
     expenseNo: string;
     amountPaise: number;
+    /** Primary (first) category, kept for older clients. */
     category: string;
+    categories: ExpenseCategory[];
     status: VerificationStatus;
   } | null;
   remarks: string | null;
@@ -55,6 +58,7 @@ export interface WorkerExpenseItem {
   expenseDate: string;
   amountPaise: number;
   category: ExpenseCategory;
+  categories: ExpenseCategory[];
   remarks: string | null;
   status: VerificationStatus;
   voidReason: string | null;
@@ -75,7 +79,7 @@ export interface WorkerSiteItem {
 }
 
 const WORK_SELECT =
-  '*,site:sites!site_id(id,name,client_name),surveyor:employees!surveyor_id(id,name,employee_code),assistant:employees!assistant_id(id,name,employee_code),expense:expenses(id,expense_no,amount_paise,category,status)';
+  '*,site:sites!site_id(id,name,client_name),surveyor:employees!surveyor_id(id,name,employee_code),assistant:employees!assistant_id(id,name,employee_code),expense:expenses(id,expense_no,amount_paise,category,categories,status)';
 
 function record(value: unknown): RecordValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -122,7 +126,8 @@ function mapWork(value: unknown): WorkerWorkItem {
       id: str(expense, 'id'),
       expenseNo: str(expense, 'expense_no'),
       amountPaise: num(expense, 'amount_paise'),
-      category: str(expense, 'category'),
+      category: categoriesFromRow(expense)[0] ?? 'OTHER',
+      categories: categoriesFromRow(expense),
       status: str(expense, 'status') as VerificationStatus,
     } : null,
     remarks: nullableStr(r, 'remarks'),
@@ -296,8 +301,11 @@ export async function getExpenseByWork(db: SupabaseClient, workEntryId: string):
   return data ? record(data) : null;
 }
 
-export async function upsertWorkerExpense(db: SupabaseClient, input: RecordValue): Promise<void> {
-  const { error } = await db.from('expenses').upsert(input, { onConflict: 'work_entry_id' });
+// NOTE: never use upsert for expenses. `expenses.expense_no` is NOT NULL and
+// Postgres checks NOT NULL on the proposed INSERT row before ON CONFLICT runs,
+// so an upsert without expense_no fails even when the row already exists.
+export async function updateWorkerExpense(db: SupabaseClient, id: string, input: RecordValue): Promise<void> {
+  const { error } = await db.from('expenses').update(input).eq('id', id);
   if (error) throw fromSupabaseError(error);
 }
 
@@ -317,7 +325,8 @@ export async function listWorkerExpenses(
     .eq('employee_id', employeeId);
   if (filters.status) q = q.eq('status', filters.status);
   if (filters.siteId) q = q.eq('site_id', filters.siteId);
-  if (filters.category) q = q.eq('category', filters.category);
+  const categoryFilter = resolveCategoryFilter(filters);
+  if (categoryFilter) q = q.overlaps('categories', categoryFilter);
   if (filters.from) q = q.gte('expense_date', filters.from);
   if (filters.to) q = q.lte('expense_date', filters.to);
   const { data, error, count } = await q.order('expense_date', { ascending: false }).range(from, to);
@@ -332,7 +341,7 @@ export async function listWorkerExpenses(
     return {
       id: str(r, 'id'), expenseNo: str(r, 'expense_no'), workEntryId: str(r, 'work_entry_id'),
       workEntryNo: str(work, 'entry_no'), expenseDate: str(r, 'expense_date'), amountPaise: num(r, 'amount_paise'),
-      category: str(r, 'category') as ExpenseCategory, remarks: nullableStr(r, 'remarks'), status: str(r, 'status') as VerificationStatus,
+      category: categoriesFromRow(r)[0] ?? 'OTHER', categories: categoriesFromRow(r), remarks: nullableStr(r, 'remarks'), status: str(r, 'status') as VerificationStatus,
       voidReason: nullableStr(r, 'void_reason'),
       employee: { id: str(employee, 'id'), name: str(employee, 'name'), employeeCode: str(employee, 'employee_code') },
       site: { id: str(site, 'id'), name: str(site, 'name') }, verifiedAt: nullableStr(r, 'verified_at'), createdAt: str(r, 'created_at'),
@@ -342,7 +351,7 @@ export async function listWorkerExpenses(
   // Totals are computed across the filtered result set; limited by the A10b query budget.
   let totalQuery = db.from('expenses').select('amount_paise,status').eq('employee_id', employeeId);
   if (filters.siteId) totalQuery = totalQuery.eq('site_id', filters.siteId);
-  if (filters.category) totalQuery = totalQuery.eq('category', filters.category);
+  if (categoryFilter) totalQuery = totalQuery.overlaps('categories', categoryFilter);
   if (filters.from) totalQuery = totalQuery.gte('expense_date', filters.from);
   if (filters.to) totalQuery = totalQuery.lte('expense_date', filters.to);
   if (filters.status) totalQuery = totalQuery.eq('status', filters.status);
@@ -372,7 +381,7 @@ export async function getWorkerExpense(
   if (!work || !employee || !site) throw AppError.internal();
   return {
     id: str(r, 'id'), expenseNo: str(r, 'expense_no'), workEntryId: str(r, 'work_entry_id'), workEntryNo: str(work, 'entry_no'),
-    expenseDate: str(r, 'expense_date'), amountPaise: num(r, 'amount_paise'), category: str(r, 'category') as ExpenseCategory,
+    expenseDate: str(r, 'expense_date'), amountPaise: num(r, 'amount_paise'), category: categoriesFromRow(r)[0] ?? 'OTHER', categories: categoriesFromRow(r),
     remarks: nullableStr(r, 'remarks'), status: str(r, 'status') as VerificationStatus, voidReason: nullableStr(r, 'void_reason'),
     employee: { id: str(employee, 'id'), name: str(employee, 'name'), employeeCode: str(employee, 'employee_code') },
     site: { id: str(site, 'id'), name: str(site, 'name') }, verifiedAt: nullableStr(r, 'verified_at'), createdAt: str(r, 'created_at'),

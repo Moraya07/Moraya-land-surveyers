@@ -52,7 +52,7 @@ const ifscSchema = z
 export const bankSettingsSchema = z
   .object({
     accountHolder: z.string().trim().min(2).max(100),
-    bankName: z.string().trim().min(2).max(100),
+    bankName: z.string().trim().min(2).max(150),
     accountNumber: z
       .string()
       .trim()

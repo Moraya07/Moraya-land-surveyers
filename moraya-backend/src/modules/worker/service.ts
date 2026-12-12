@@ -4,6 +4,12 @@ import type { AuthContext } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { todayIST, isFutureIST } from '../../lib/dates';
+import { isAdmin } from '../../middleware/rbac';
+import {
+  cancelVisitIncome,
+  deleteVisitIncome,
+  ensureVisitIncome,
+} from './visitIncome';
 import {
   listWorkerWork,
   getWorkerWorkRow,
@@ -17,7 +23,7 @@ import {
   deleteWork,
   updateWork,
   getExpenseByWork,
-  upsertWorkerExpense,
+  updateWorkerExpense,
   removeWorkerExpense,
   listWorkerExpenses,
   getWorkerExpense,
@@ -51,6 +57,14 @@ function record(value: unknown): DB {
 
 function str(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
+}
+
+/**
+ * Postgres returns `time` columns as HH:MM:SS. The API, the form and the
+ * future-time check all use HH:MM, so cut the seconds off.
+ */
+export function toHHMM(value: string | null | undefined): string {
+  return (value ?? '').slice(0, 5);
 }
 
 export function assertWorkDateNotFuture(
@@ -177,6 +191,35 @@ export async function getWork(
   return detail;
 }
 
+/**
+ * Who the work is recorded for. A worker always records for themselves.
+ * An admin (main or sub) may pick themselves or any active employee; the
+ * entry then belongs to that employee and `created_by` keeps the admin.
+ */
+async function resolveSurveyorId(
+  db: SupabaseClient,
+  auth: AuthContext,
+  requested: string | undefined,
+): Promise<string> {
+  if (!requested || requested === auth.employeeId) {
+    return auth.employeeId;
+  }
+
+  if (!isAdmin(auth)) {
+    throw AppError.forbidden('You can only add work for yourself.');
+  }
+
+  const employee = await getEmployee(db, requested);
+
+  if (!employee || employee.status !== 'ACTIVE') {
+    throw AppError.validation({
+      surveyorId: ['Select a valid active employee.'],
+    });
+  }
+
+  return requested;
+}
+
 export async function createWork(
   db: SupabaseClient,
   auth: AuthContext,
@@ -184,7 +227,10 @@ export async function createWork(
 ) {
   const input = workerWorkCreateSchema.parse(rawInput) as WorkerWorkCreate;
 
-  await validateMergedWork(db, auth.employeeId, input);
+  const surveyorId = await resolveSurveyorId(db, auth, input.surveyorId);
+  const onBehalf = surveyorId !== auth.employeeId;
+
+  await validateMergedWork(db, surveyorId, input);
 
   // FIX: todayIST() returns a date string, not an object.
   const istDate = todayIST();
@@ -194,7 +240,7 @@ export async function createWork(
 
   const created = await insertWork(db, {
     entry_no: entryNo,
-    surveyor_id: auth.employeeId,
+    surveyor_id: surveyorId,
     created_by: auth.employeeId,
     site_id: input.siteId,
     work_date: input.workDate,
@@ -218,17 +264,27 @@ export async function createWork(
       await insertExpense(db, {
         expense_no: expenseNo,
         work_entry_id: workId,
-        employee_id: auth.employeeId,
+        employee_id: surveyorId,
         site_id: input.siteId,
         expense_date: input.workDate,
         amount_paise: input.expense.amountPaise,
-        category: input.expense.category,
+        category: input.expense.categories[0],
+        categories: input.expense.categories,
         remarks: input.expense.remarks ?? null,
         status: 'DRAFT',
       });
     }
 
     if (!input.asDraft) {
+      // Visit rate of the site becomes a pending income (before the submit,
+      // so a failure here leaves nothing behind).
+      await ensureVisitIncome(db, auth.employeeId, {
+        id: workId,
+        entryNo,
+        siteId: input.siteId,
+        workDate: input.workDate,
+      });
+
       const { error } = await db.rpc('transition_work_entry', {
         p_work_entry_id: workId,
         p_actor_id: auth.employeeId,
@@ -241,6 +297,7 @@ export async function createWork(
       }
     }
   } catch (error) {
+    await deleteVisitIncome(db, workId).catch(() => undefined);
     await deleteWork(db, workId);
     throw error;
   }
@@ -250,8 +307,13 @@ export async function createWork(
     action: 'WORK_CREATED',
     entityType: 'WORK_ENTRY',
     entityId: workId,
-    summary: `Worker created work entry ${entryNo}`,
-    newValue: workSnapshot(input as unknown as DB),
+    summary: onBehalf
+      ? `Admin created work entry ${entryNo} for another employee`
+      : `${isAdmin(auth) ? 'Admin' : 'Worker'} created work entry ${entryNo}`,
+    newValue: {
+      ...workSnapshot(input as unknown as DB),
+      surveyorId,
+    },
   });
 
   if (!input.asDraft) {
@@ -260,12 +322,12 @@ export async function createWork(
       action: 'WORK_SUBMITTED',
       entityType: 'WORK_ENTRY',
       entityId: workId,
-      summary: `Worker submitted work entry ${entryNo}`,
+      summary: `${isAdmin(auth) ? 'Admin' : 'Worker'} submitted work entry ${entryNo}`,
       newValue: { status: 'PENDING_VERIFICATION' },
     });
   }
 
-  return getDetailOwned(db, workId, auth.employeeId);
+  return getDetailOwned(db, workId, surveyorId);
 }
 
 export async function updateWorkEntry(
@@ -292,7 +354,7 @@ export async function updateWorkEntry(
   const merged = {
     siteId: patch.siteId ?? str(current.site_id) ?? '',
     workDate: patch.workDate ?? str(current.work_date) ?? '',
-    workTime: patch.workTime ?? str(current.work_time) ?? '',
+    workTime: patch.workTime ?? toHHMM(str(current.work_time)),
     assistantId:
       patch.assistantId !== undefined
         ? patch.assistantId
@@ -321,37 +383,31 @@ export async function updateWorkEntry(
     newValue[key] = patch[key as keyof WorkerWorkUpdate] ?? null;
   }
 
-  await updateWork(db, id, {
-    site_id: merged.siteId,
-    work_date: merged.workDate,
-    work_time: merged.workTime,
-    assistant_id: merged.assistantId ?? null,
-    remarks: merged.remarks ?? null,
-  });
-
+  // Write the expense first, then the work row, so a failing expense write
+  // cannot leave a half-saved entry behind.
   const expense = await getExpenseByWork(db, id);
+  const expenseId = expense ? str(expense.id) : null;
 
   if (patch.expense === null) {
-    if (expense) {
-      await removeWorkerExpense(db, str(expense.id) ?? '');
+    if (expenseId) {
+      await removeWorkerExpense(db, expenseId);
     }
   } else if (patch.expense !== undefined) {
     const expenseData = {
-      work_entry_id: id,
       employee_id: auth.employeeId,
       site_id: merged.siteId,
       expense_date: merged.workDate,
       amount_paise: patch.expense.amountPaise,
-      category: patch.expense.category,
+      category: patch.expense.categories[0],
+      categories: patch.expense.categories,
       remarks: patch.expense.remarks ?? null,
       status: current.status,
+      // A removed (CANCELLED) expense is brought back by an explicit edit.
+      void_reason: null,
     };
 
-    if (expense) {
-      await upsertWorkerExpense(db, {
-        id: expense.id,
-        ...expenseData,
-      });
+    if (expenseId) {
+      await updateWorkerExpense(db, expenseId, expenseData);
     } else {
       const expenseNo = await nextDocNo(
         db,
@@ -359,12 +415,31 @@ export async function updateWorkEntry(
         Number(merged.workDate.slice(0, 4)),
       );
 
-      await upsertWorkerExpense(db, {
+      await insertExpense(db, {
         expense_no: expenseNo,
+        work_entry_id: id,
         ...expenseData,
       });
     }
+  } else if (
+    expenseId &&
+    expense?.status !== 'CANCELLED' &&
+    (patch.siteId !== undefined || patch.workDate !== undefined)
+  ) {
+    // Expense not edited, but its site/date must follow the work entry.
+    await updateWorkerExpense(db, expenseId, {
+      site_id: merged.siteId,
+      expense_date: merged.workDate,
+    });
   }
+
+  await updateWork(db, id, {
+    site_id: merged.siteId,
+    work_date: merged.workDate,
+    work_time: merged.workTime,
+    assistant_id: merged.assistantId ?? null,
+    remarks: merged.remarks ?? null,
+  });
 
   await writeAudit(db, {
     actorId: auth.employeeId,
@@ -403,11 +478,18 @@ export async function submitWork(
     {
       siteId: str(row.site_id) ?? '',
       workDate: str(row.work_date) ?? '',
-      workTime: str(row.work_time) ?? '',
+      workTime: toHHMM(str(row.work_time)),
       assistantId: str(row.assistant_id),
     },
     id,
   );
+
+  const visit = await ensureVisitIncome(db, auth.employeeId, {
+    id,
+    entryNo: String(row.entry_no),
+    siteId: str(row.site_id) ?? '',
+    workDate: str(row.work_date) ?? '',
+  });
 
   const { error } = await db.rpc('transition_work_entry', {
     p_work_entry_id: id,
@@ -417,6 +499,12 @@ export async function submitWork(
   });
 
   if (error) {
+    // Undo an income made just now for an entry that did not get submitted.
+    if (visit?.created) {
+      await cancelVisitIncome(db, id, 'Work entry was not submitted').catch(
+        () => undefined,
+      );
+    }
     throw fromSupabaseError(error);
   }
 
@@ -466,6 +554,8 @@ export async function cancelWork(
   if (error) {
     throw fromSupabaseError(error);
   }
+
+  await cancelVisitIncome(db, id, 'Work entry cancelled');
 
   await writeAudit(db, {
     actorId: auth.employeeId,

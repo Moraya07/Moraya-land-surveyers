@@ -1,5 +1,6 @@
 import { formatInr } from '../lib/money';
 import type {
+  ReportBank,
   ReportColumn,
   ReportCompany,
   ReportResult,
@@ -12,7 +13,8 @@ import type {
  */
 
 const REPORT_TITLES: Record<string, string> = {
-  'overall-work-site': 'Overall work by site',
+  'overall-work-site': 'Overall work by site: income + expense',
+  'overall-work-site-no-expense': 'Overall work by site',
   'personal-employee-work': 'Employee work report',
   'overall-employee-work': 'Overall employee work',
   'site-invoice': 'Site work statement',
@@ -36,6 +38,7 @@ const COLUMN_LABELS: Record<string, string> = {
   otherPerson: 'Other person',
   time: 'Time',
   expensePaise: 'Expense',
+  incomePaise: 'Income',
   remarks: 'Remarks',
   employee: 'Employee',
   employeeCode: 'Employee code',
@@ -63,10 +66,11 @@ const COLUMN_LABELS: Record<string, string> = {
   period: 'Period',
   paidAmountPaise: 'Paid amount',
   pendingPaise: 'Pending',
-  creditedDate: 'Credited date',
+  creditedDate: 'Date',
   months: 'Months',
   salaryAmountPaise: 'Salary amount',
   salaryPaidPaise: 'Salary paid',
+  advancePaise: 'Advance',
   verifiedExpensePaise: 'Verified expenses',
   pendingExpensePaise: 'Pending expenses',
   verifiedIncomePaise: 'Verified income',
@@ -78,6 +82,7 @@ const SUMMARY_LABELS: Record<string, string> = {
   workEntries: 'Work entries',
   visits: 'Visits',
   expensePaise: 'Expenses',
+  incomePaise: 'Income',
   expenses: 'Expenses',
   entries: 'Entries',
   amountPaise: 'Amount',
@@ -88,6 +93,7 @@ const SUMMARY_LABELS: Record<string, string> = {
   months: 'Months',
   salaryAmountPaise: 'Salary amount',
   salaryPaidPaise: 'Salary paid',
+  advancePaise: 'Advance',
   verifiedExpensePaise: 'Verified expenses',
   pendingExpensePaise: 'Pending expenses',
   verifiedIncomePaise: 'Verified income',
@@ -332,3 +338,125 @@ export function companyLines(
   return lines;
 }
 
+
+/**
+ * Date and time of "generated at" in Indian time, as the bill sheet writes a
+ * date: `Date-20-09-2026` uses dd-mm-yyyy. Time is like `3:05 pm`.
+ */
+export function billStamp(value: string): { date: string; time: string } {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return { date: '', time: '' };
+  }
+
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+
+  const time = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+
+  return { date: `${parts.day}-${parts.month}-${parts.year}`, time };
+}
+
+/** Greedy word wrap by character count (long words stay whole). */
+export function wrapWords(text: string, maxChars: number): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+
+  for (const word of words) {
+    if (line && line.length + 1 + word.length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+
+  if (line) {
+    lines.push(line);
+  }
+
+  return lines;
+}
+
+export interface BankSheetLine {
+  text: string;
+  /** Second and later lines of a long bank name (indented, as on the sheet). */
+  continuation: boolean;
+}
+
+/**
+ * The BANK DETAILS block exactly as the bill sheet writes it (rows 26-31):
+ * BANK DETAILS / BANK NAME :- ... (long names continue on a second line) /
+ * BANK HOLDER NAME:-... / A/C NO. :- ..., IFSC CODE :- ... / BRANCH :- ...
+ * A UPI line is added only when a UPI ID is saved. Empty fields are left out.
+ */
+export function bankSheetLines(
+  bank: ReportBank | null | undefined,
+  capacity: number,
+): BankSheetLine[] {
+  if (!bank) {
+    return [];
+  }
+
+  const lines: BankSheetLine[] = [{ text: 'BANK DETAILS', continuation: false }];
+
+  if (bank.bankName.trim()) {
+    const wrapped = wrapWords(`BANK NAME :- ${bank.bankName.trim()}`, capacity);
+
+    // Lines after the first are indented by about 15 characters, so they hold less.
+    const first = wrapped[0] ?? '';
+    const rest = wrapWords(
+      wrapped.slice(1).join(' '),
+      Math.max(20, capacity - 15),
+    );
+
+    lines.push({ text: first, continuation: false });
+
+    for (const text of rest) {
+      lines.push({ text, continuation: true });
+    }
+  }
+
+  if (bank.accountHolder.trim()) {
+    lines.push({
+      text: `BANK HOLDER NAME:-${bank.accountHolder.trim()}`,
+      continuation: false,
+    });
+  }
+
+  const account = [
+    bank.accountNumber.trim() ? `A/C NO. :- ${bank.accountNumber.trim()}` : '',
+    bank.ifsc.trim() ? `IFSC CODE :- ${bank.ifsc.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  if (account) {
+    lines.push({ text: account, continuation: false });
+  }
+
+  if (bank.branch.trim()) {
+    lines.push({ text: `BRANCH :- ${bank.branch.trim()}`, continuation: false });
+  }
+
+  if (bank.upiId?.trim()) {
+    lines.push({ text: `UPI ID :- ${bank.upiId.trim()}`, continuation: false });
+  }
+
+  return lines;
+}

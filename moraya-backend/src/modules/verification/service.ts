@@ -11,17 +11,13 @@ import {
   type VerificationQueueResult,
 } from './repo';
 import type { VerificationQueueQuery } from './schemas';
+import { cancelVisitIncome } from '../worker/visitIncome';
 
 type ReviewAction =
   | 'APPROVE'
   | 'REQUEST_CHANGES'
   | 'REJECT'
   | 'CANCEL';
-
-interface ReviewTarget {
-  surveyorId: string;
-  createdBy: string | null;
-}
 
 export interface BulkApprovalResult {
   approved: string[];
@@ -32,34 +28,12 @@ export interface BulkApprovalResult {
   }>;
 }
 
-/**
- * Prevent an administrator from reviewing their own submission.
- */
-export function assertCanReview(
-  auth: AuthContext,
-  entry: ReviewTarget,
-): void {
-  if (
-    entry.surveyorId === auth.employeeId ||
-    entry.createdBy === auth.employeeId
-  ) {
-    throw AppError.forbidden(
-      'You cannot review your own submission.',
-      'SELF_VERIFY',
-    );
-  }
-}
-
 export async function getVerificationQueue(
   db: SupabaseClient,
-  auth: AuthContext,
+  _auth: AuthContext,
   query: VerificationQueueQuery,
 ): Promise<VerificationQueueResult> {
-  return listPendingVerificationRows(
-    db,
-    query,
-    auth.employeeId,
-  );
+  return listPendingVerificationRows(db, query);
 }
 
 async function performTransition(
@@ -74,11 +48,6 @@ async function performTransition(
   if (!entry || entry.status === 'DRAFT') {
     throw AppError.notFound('Work entry');
   }
-
-  assertCanReview(auth, {
-    surveyorId: entry.surveyorId,
-    createdBy: entry.createdBy,
-  });
 
   if (action === 'CANCEL') {
     if (
@@ -105,6 +74,16 @@ async function performTransition(
     action,
     reason,
   });
+
+  // A rejected or cancelled visit no longer has a visit rate due (a received
+  // payment is left alone).
+  if (action === 'REJECT' || action === 'CANCEL') {
+    await cancelVisitIncome(
+      db,
+      workEntryId,
+      action === 'REJECT' ? 'Work entry rejected' : 'Work entry cancelled',
+    );
+  }
 
   const auditActions: Record<ReviewAction, string> = {
     APPROVE: 'WORK_APPROVED',

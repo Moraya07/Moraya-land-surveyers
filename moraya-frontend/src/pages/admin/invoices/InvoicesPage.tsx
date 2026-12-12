@@ -15,6 +15,7 @@ import { Money } from '../../../components/data/Money';
 import { DateText } from '../../../components/data/DateText';
 import { StatusBadge } from '../../../components/data/StatusBadge';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
+import { SiteClientSelect } from '../../../components/ui/fields/SiteClientSelect';
 import { Select } from '../../../components/ui/fields/Select';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { TextInput } from '../../../components/ui/fields/TextInput';
@@ -31,7 +32,6 @@ export function InvoicesPage() {
   const search = useDebounced(params.q, 300);
   const [siteSearch, setSiteSearch] = useState('');
 
-  const clientsQuery = useQuery({ queryKey: ['invoices', 'clients'], queryFn: () => api.get<string[]>('/sites/clients'), staleTime: 5 * 60 * 1000 });
   const sitesQuery = useQuery({
     queryKey: ['invoices', 'site-search', siteSearch],
     queryFn: () => api.getList<SiteDto>('/sites', { q: siteSearch || undefined, page: 1, pageSize: 20 }),
@@ -87,10 +87,9 @@ export function InvoicesPage() {
       <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput value={params.q} onChange={(event) => setParams({ q: event.currentTarget.value })} placeholder={t('invoices.searchPlaceholder')} />
         <Select value={params.status} onChange={(status) => setParams({ status })} placeholder={t('invoices.allStatuses')} options={(['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'] as InvoiceStatus[]).map((value) => ({ value, label: t(`status.${value}`) }))} />
-        <Select value={params.clientName} onChange={(clientName) => setParams({ clientName })} placeholder={t('invoices.allClients')} options={(clientsQuery.data ?? []).map((client) => ({ value: client, label: client }))} />
         <SearchSelect<SiteDto>
           value={params.siteId || null}
-          onChange={(siteId) => setParams({ siteId: siteId ?? '' })}
+          onChange={(siteId) => setParams({ siteId: siteId ?? '', clientName: '' })}
           items={siteItems}
           getId={(site) => site.id}
           getLabel={(site) => site.name}
@@ -101,6 +100,7 @@ export function InvoicesPage() {
           emptyText={t('invoices.noSites')}
           clearable
         />
+        <SiteClientSelect siteId={params.siteId} value={params.clientName} onChange={(clientName) => setParams({ clientName })} placeholder={t('invoices.allClients')} />
         <DateInput hint={t('picker.fromDate')} max={params.to || undefined} value={params.from} onChange={(from) => setParams({ from })} aria-label={t('common.from')} />
         <DateInput hint={t('picker.toDate')} min={params.from || undefined} value={params.to} onChange={(to) => setParams({ to })} aria-label={t('common.to')} />
         <Select value={params.sort} onChange={(sort) => setParams({ sort })} options={[

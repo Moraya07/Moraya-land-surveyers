@@ -53,6 +53,11 @@ export function getAdminNav(
       tab: true,
     },
     {
+      key: 'nav.addWork',
+      path: '/admin/work/new',
+      icon: Plus,
+    },
+    {
       key: 'nav.employees',
       path: '/admin/employees',
       icon: Users,

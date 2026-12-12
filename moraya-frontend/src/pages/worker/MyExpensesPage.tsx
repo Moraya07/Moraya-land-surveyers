@@ -1,3 +1,4 @@
+import { categoryText } from '../../lib/categories';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -150,7 +151,7 @@ export function MyExpensesPage() {
                     <StatusBadge kind="verification" status={item.status} />
                   </div>
                   <p className="mt-1 truncate text-sm">
-                    {item.site.name} · {t(`category.${item.category}`)}
+                    {item.site.name} · {categoryText(item, t)}
                   </p>
                   {item.remarks && (
                     <p className="mt-1 line-clamp-1 text-xs text-muted">{item.remarks}</p>

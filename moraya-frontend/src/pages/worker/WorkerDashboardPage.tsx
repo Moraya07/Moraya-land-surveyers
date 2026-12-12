@@ -11,6 +11,7 @@ import { StatusBadge } from '../../components/data/StatusBadge';
 import { Money } from '../../components/data/Money';
 import { EmptyState, ErrorState, SkeletonBlock, SkeletonCards } from '../../components/data/States';
 import { Button } from '../../components/ui/Button';
+import { formatEmployeeCode } from '../../lib/employeeCode';
 
 function WorkCard({ item }: { item: WorkEntryListItem }) {
   return (
@@ -71,7 +72,7 @@ export function WorkerDashboardPage() {
               <h2 className="text-xl font-semibold text-white lg:text-3xl">
                 {t('wDashboard.hello', { name: firstName })}
               </h2>
-              <p className="mt-1 text-xs text-white/80">{data.employee.employeeCode}</p>
+              <p className="mt-1 text-xs text-white/80">{formatEmployeeCode(data.employee.employeeCode)}</p>
             </div>
             <Button
               fullWidth

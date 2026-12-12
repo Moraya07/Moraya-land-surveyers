@@ -1,3 +1,4 @@
+import { categoryText } from '../../lib/categories';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -152,7 +153,7 @@ export function WorkerWorkDetailsPage() {
           <KeyValueList
             items={[
               { label: t('wWorkDetails.fields.amount'), value: <Money paise={item.expense.amountPaise} strong /> },
-              { label: t('wWorkDetails.fields.category'), value: t(`category.${item.expense.category}`) },
+              { label: t('wWorkDetails.fields.category'), value: categoryText(item.expense, t) },
               { label: t('wWorkDetails.fields.expenseStatus'), value: <StatusBadge kind="verification" status={item.expense.status} /> },
             ]}
           />

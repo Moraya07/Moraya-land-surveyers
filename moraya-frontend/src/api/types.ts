@@ -164,7 +164,10 @@ export interface WorkEntryListItem {
     id: string;
     expenseNo: string;
     amountPaise: number;
+    /** Primary (first) category, kept for older data. */
     category: ExpenseCategory;
+    /** All selected categories. */
+    categories: ExpenseCategory[];
     status: VerificationStatus;
   } | null;
   remarks: string | null;
@@ -194,7 +197,10 @@ export interface ExpenseListItem {
   workEntryNo: string;
   expenseDate: string;
   amountPaise: number;
+  /** Primary (first) category, kept for older data. */
   category: ExpenseCategory;
+  /** All selected categories. */
+  categories: ExpenseCategory[];
   remarks: string | null;
   status: VerificationStatus;
   voidReason: string | null;
@@ -228,6 +234,8 @@ export interface IncomeListItem {
   status: IncomeStatus;
   invoiceId: string | null;
   invoiceNo: string | null;
+  /** Set when this income is the visit rate of a work entry. */
+  workEntryId?: string | null;
   cancelReason: string | null;
   createdAt: string;
 }
@@ -249,6 +257,22 @@ export interface SalaryDto {
   remarks: string | null;
   cancelReason: string | null;
   createdAt: string;
+}
+
+export interface AdvanceDto {
+  id: string;
+  employee: SalaryDto['employee'];
+  date: string;
+  amountPaise: number;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface MonthlyTotalDto {
+  employee: SalaryDto['employee'];
+  month: string;
+  salaryTotalPaise: number;
+  advanceTotalPaise: number;
 }
 
 export interface InvoiceItem {
@@ -333,6 +357,12 @@ export interface InvoiceSettings {
   signatoryLabel: string;
 }
 
+/** Signature image info. The image itself: GET /signature (needs the access token). */
+export interface SignatureInfo {
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+  updatedAt: string;
+}
+
 export interface InvoicePrint {
   company: Company;
   bank: Bank;
@@ -342,6 +372,7 @@ export interface InvoicePrint {
   invoiceNoDisplay: string;
   contactNote: string;
   signatoryLabel: string;
+  signature?: SignatureInfo | null;
 }
 
 export interface AuditItem {
@@ -458,4 +489,10 @@ export interface ReportResult {
   notes: string[];
   /** Letterhead details, sent by the report API. */
   company?: Company;
+  /** Bank details block under the table (same fields as the invoice). */
+  bank?: Bank;
+  /** Saved signature info; the image comes from GET /signature. */
+  signature?: SignatureInfo | null;
+  /** Note line in the footer (the invoice contact note from Settings). */
+  contactNote?: string;
 }

@@ -1,135 +1,91 @@
 import type { InvoicePrint } from '../../api/types';
 import { useT } from '../../i18n';
-import { formatDate, formatInr, todayISO } from '../../lib/format';
-import { Letterhead } from './Letterhead';
+import { formatBillAmount, formatBillDate } from '../../lib/format';
+import { BillBank, BillFooter, BillLetterhead, BillSignature, companyNameOf } from './BillParts';
 
 interface InvoiceDocumentProps {
   data: InvoicePrint;
 }
 
-function hasValue(value: string | null | undefined): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function shortDate(value: string): string {
-  return formatDate(value).split(' ').slice(0, 2).join(' ');
-}
-
+/**
+ * The invoice, drawn like the "BILL 1" sheet of INVOICE_MS_25.xlsx (see BILL_SPEC.md):
+ * letterhead, INVOICE box, To / Site / Bill no / Date, items table, total,
+ * amount in words, signature, bank details and footer note.
+ * The SITE DETAILS (visit dates) table is not printed.
+ * Letterhead, signature, bank details and footer come from BillParts (shared with the reports).
+ * Fixed English labels, exactly as on the sheet. The backend PDF (export/pdf.ts) draws the same layout.
+ */
 export function InvoiceDocument({ data }: InvoiceDocumentProps) {
   const { t } = useT();
-  const { invoice } = data;
-  const label = (key: string) => t(`doc.invoice.${key}`);
-  const bankRows: Array<[string, string]> = (
-    [
-      [label('accountHolder'), data.bank.accountHolder],
-      [label('bankName'), data.bank.bankName],
-      [label('accountNo'), data.bank.accountNumber],
-      [label('ifsc'), data.bank.ifsc],
-      [label('branch'), data.bank.branch],
-      [label('upi'), data.bank.upiId ?? ''],
-    ] as Array<[string, string | null]>
-  ).filter((entry): entry is [string, string] => hasValue(entry[1]));
+  const { invoice, company, bank } = data;
+
+  const signLabel = data.signatoryLabel.trim() || companyNameOf(company);
+  const billNo = data.invoiceNoDisplay || invoice.invoiceNo || '—';
 
   return (
-    <>
-      <Letterhead company={data.company} />
+    <div className="bill">
+      <BillLetterhead company={company} />
 
-      <div className="doc-invoice-heading">
-        <h1>{label('invoice')}</h1>
-        {invoice.status === 'DRAFT' && <span className="doc-status-tag">{label('draft')}</span>}
-        {invoice.status === 'CANCELLED' && <span className="doc-status-tag">{label('cancelled')}</span>}
+      <div className="bill-title">
+        <span>INVOICE</span>
+        {invoice.status === 'DRAFT' && <span className="bill-tag">{t('doc.invoice.draft')}</span>}
+        {invoice.status === 'CANCELLED' && <span className="bill-tag">{t('doc.invoice.cancelled')}</span>}
       </div>
 
-      <section className="doc-invoice-meta keep-together">
-        <div className="doc-meta-block">
-          <div className="doc-field-label">{label('to')}</div>
-          <div className="doc-field-value">{data.billTo || invoice.clientName || '—'}</div>
-          <div className="doc-field-label doc-field-spaced">{label('site')}</div>
-          <div className="doc-field-value">{data.siteLine || invoice.site.name || '—'}</div>
-        </div>
-        <div className="doc-meta-block doc-meta-right">
-          <div><span className="doc-field-label">{label('billNo')}</span><strong>{data.invoiceNoDisplay || invoice.invoiceNo || '—'}</strong></div>
-          <div><span className="doc-field-label">{label('date')}</span><strong>{formatDate(invoice.invoiceDate)}</strong></div>
-          {(invoice.periodFrom || invoice.periodTo) && (
-            <div>
-              <span className="doc-field-label">{label('period')}</span>
-              <strong>{invoice.periodFrom ? formatDate(invoice.periodFrom) : '—'} – {invoice.periodTo ? formatDate(invoice.periodTo) : '—'}</strong>
-            </div>
-          )}
-        </div>
-      </section>
+      <div className="bill-details keep-together">
+        <div className="bill-d-label">To:</div>
+        <div className="bill-d-value">{data.billTo || invoice.clientName || '—'}</div>
+        <div className="bill-d-right">BILL NO: {billNo}</div>
+        <div className="bill-d-label">Site:</div>
+        <div className="bill-d-value">{data.siteLine || invoice.site.name || '—'}</div>
+        <div className="bill-d-right bill-d-date">Date-{formatBillDate(invoice.invoiceDate)}</div>
+      </div>
 
-      <table className="doc-table doc-invoice-table">
+      <table className="bill-table">
+        <colgroup>
+          <col style={{ width: '9.7%' }} />
+          <col style={{ width: '41.8%' }} />
+          <col style={{ width: '8.7%' }} />
+          <col style={{ width: '10.7%' }} />
+          <col style={{ width: '13.6%' }} />
+          <col style={{ width: '15.5%' }} />
+        </colgroup>
         <thead>
           <tr>
-            <th className="doc-sr">{label('sr')}</th>
-            <th>{label('description')}</th>
-            <th className="doc-number">{label('qty')}</th>
-            <th>{label('unit')}</th>
-            <th className="doc-number">{label('rate')}</th>
-            <th className="doc-number">{label('amount')}</th>
+            <th>Sr. No.</th>
+            <th>Work Description</th>
+            <th>Qty</th>
+            <th>Unit</th>
+            <th>Rate</th>
+            <th>Amount</th>
           </tr>
         </thead>
         <tbody>
           {invoice.items.map((item, index) => (
             <tr key={`${item.lineNo}-${index}`}>
               <td>{item.lineNo || index + 1}</td>
-              <td className="doc-wrap">{item.description}</td>
-              <td className="doc-number">{item.quantity}</td>
-              <td>{item.unit || '—'}</td>
-              <td className="doc-number">₹{formatInr(item.ratePaise)}</td>
-              <td className="doc-number">₹{formatInr(item.amountPaise)}</td>
+              <td className="bill-desc">{item.description}</td>
+              <td>{item.quantity}</td>
+              <td>{item.unit}</td>
+              <td>{formatBillAmount(item.ratePaise)}</td>
+              <td>{formatBillAmount(item.amountPaise)}</td>
             </tr>
           ))}
-          <tr className="doc-total-row">
-            <td colSpan={5}>{label('total')}</td>
-            <td className="doc-number">₹{formatInr(invoice.totalPaise)}</td>
-          </tr>
         </tbody>
       </table>
 
-      <div className="doc-amount-words keep-together">
-        <strong>{label('inWords')}:</strong> {invoice.amountInWords || '—'}
+      <div className="bill-total keep-together">
+        <div className="bill-total-label">Total Amount</div>
+        <div className="bill-total-value">{formatBillAmount(invoice.totalPaise)}</div>
       </div>
 
-      {invoice.visitDates.length > 0 && (
-        <section className="doc-visit-dates keep-together">
-          <strong>{label('visitDates')} ({invoice.visitDates.length}):</strong>
-          <span>{invoice.visitDates.map(shortDate).join(', ')}</span>
-        </section>
-      )}
-
-      {invoice.paidPaise > 0 && (
-        <section className="doc-payment-summary keep-together">
-          <div><span>{label('paid')}</span><strong>₹{formatInr(invoice.paidPaise)}</strong></div>
-          <div><span>{label('outstanding')}</span><strong>₹{formatInr(invoice.outstandingPaise)}</strong></div>
-        </section>
-      )}
-
-      {bankRows.length > 0 && (
-        <section className="doc-bank-box keep-together">
-          <h2>{label('bank')}</h2>
-          <div className="doc-bank-grid">
-            {bankRows.map(([rowLabel, value]) => (
-              <div key={rowLabel}>
-                <span className="doc-field-label">{rowLabel}</span>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {hasValue(data.contactNote) && <p className="doc-contact-note">{data.contactNote}</p>}
-
-      <div className="doc-signature keep-together">
-        <div className="doc-signature-line" />
-        <div>{data.signatoryLabel || ' '}</div>
+      <div className="bill-words keep-together">
+        Amount in words {(invoice.amountInWords || '').toUpperCase()}
       </div>
 
-      <footer className="doc-footer">
-        {label('generated')} {formatDate(todayISO())}
-      </footer>
-    </>
+      <BillSignature label={signLabel} signature={data.signature} />
+      <BillBank bank={bank} />
+      <BillFooter note={data.contactNote} email={company.email} />
+    </div>
   );
 }

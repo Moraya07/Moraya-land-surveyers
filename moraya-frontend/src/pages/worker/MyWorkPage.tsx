@@ -1,3 +1,4 @@
+import { categoryText } from '../../lib/categories';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -135,7 +136,7 @@ export function MyWorkPage() {
                 {row.expense && (
                   <div className="mt-2 flex items-center gap-2 text-sm">
                     <Money paise={row.expense.amountPaise} />
-                    <span className="text-xs text-muted">{t(`category.${row.expense.category}`)}</span>
+                    <span className="text-xs text-muted">{categoryText(row.expense, t)}</span>
                   </div>
                 )}
                 {(row.status === 'CHANGES_REQUESTED' || row.status === 'REJECTED') && row.reviewReason && (

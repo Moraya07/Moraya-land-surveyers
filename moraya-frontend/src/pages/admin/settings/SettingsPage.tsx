@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 
 import { api } from '../../../api/client';
-import type { Bank, Company, InvoiceSettings } from '../../../api/types';
+import type { Bank, Company, InvoiceSettings, SignatureInfo } from '../../../api/types';
 import { useT } from '../../../i18n';
 import { invalidate } from '../../../api/invalidate';
 
@@ -26,11 +26,13 @@ import { Textarea } from '../../../components/ui/fields/Textarea';
 
 import { Letterhead } from '../../../components/doc/Letterhead';
 import { useToast } from '../../../components/ui/Toast';
+import { SignatureSection } from './SignatureSection';
 
 interface SettingsResponse {
   company: Company;
   bank: Bank;
   invoice: InvoiceSettings;
+  signature: SignatureInfo | null;
 }
 
 const companySchema = z.object({
@@ -63,7 +65,7 @@ const companySchema = z.object({
 
 const bankSchema = z.object({
   accountHolder: z.string().trim().min(2).max(100),
-  bankName: z.string().trim().min(2).max(100),
+  bankName: z.string().trim().min(2).max(150),
   accountNumber: z.string().trim().regex(/^\d{9,18}$/),
   ifsc: z.string().trim().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/),
   branch: z.string().trim().max(100),
@@ -103,6 +105,7 @@ const emptySettings: SettingsResponse = {
     contactNote: '',
     signatoryLabel: '',
   },
+  signature: null,
 };
 
 export function SettingsPage() {
@@ -133,7 +136,6 @@ export function SettingsPage() {
     resolver: zodResolver(bankSchema),
     defaultValues: {
       ...emptySettings.bank,
-      accountNumber: '',
       upiId: '',
     },
   });
@@ -142,8 +144,6 @@ export function SettingsPage() {
     resolver: zodResolver(invoiceSchema),
     defaultValues: emptySettings.invoice,
   });
-
-  const [maskedAccount, setMaskedAccount] = useState('');
 
   useEffect(() => {
     if (!settingsQuery.data) return;
@@ -158,11 +158,8 @@ export function SettingsPage() {
 
     bankForm.reset({
       ...settings.bank,
-      accountNumber: '',
       upiId: settings.bank.upiId ?? '',
     });
-
-    setMaskedAccount(settings.bank.accountNumber);
 
     invoiceForm.reset(settings.invoice);
   }, [
@@ -227,14 +224,7 @@ export function SettingsPage() {
         'invoice-print',
       );
 
-      setMaskedAccount(
-        `XXXX${values.accountNumber.slice(-4)}`,
-      );
-
-      bankForm.reset({
-        ...values,
-        accountNumber: '',
-      });
+      bankForm.reset(values);
 
       toast.success(t('settings.savedBank'));
     } catch (error) {
@@ -577,7 +567,7 @@ export function SettingsPage() {
                 >
                   <TextInput
                     id="bank-name"
-                    maxLength={100}
+                    maxLength={150}
                     {...bankForm.register('bankName')}
                   />
                 </FormField>
@@ -587,13 +577,7 @@ export function SettingsPage() {
                   htmlFor="bank-account"
                   required
                   error={bankForm.formState.errors.accountNumber?.message}
-                  hint={
-                    maskedAccount
-                      ? t('settings.bank.maskedHint', {
-                          account: maskedAccount,
-                        })
-                      : t('settings.bank.accountHint')
-                  }
+                  hint={t('settings.bank.accountHint')}
                 >
                   <TextInput
                     id="bank-account"
@@ -601,10 +585,6 @@ export function SettingsPage() {
                     autoComplete="off"
                     inputMode="numeric"
                     maxLength={18}
-                    placeholder={
-                      maskedAccount ||
-                      t('settings.bank.accountHint')
-                    }
                     {...bankForm.register('accountNumber', {
                       onChange: (event) =>
                         bankForm.setValue(
@@ -675,6 +655,10 @@ export function SettingsPage() {
                 </div>
               </form>
             </Section>
+          )}
+
+          {tab === 'bank' && (
+            <SignatureSection signature={settings.signature} />
           )}
 
           {tab === 'invoice' && (

@@ -1,10 +1,10 @@
 import { MobileFilters } from '../../../components/data/MobileFilters';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
-import type { SalaryDto, ListMeta } from '../../../api/types';
+import type { AdvanceDto, SalaryDto, ListMeta } from '../../../api/types';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useT } from '../../../i18n';
@@ -23,6 +23,11 @@ import { Select } from '../../../components/ui/fields/Select';
 import { MonthInput } from '../../../components/ui/fields/DateInput';
 import { TextInput } from '../../../components/ui/fields/TextInput';
 import { Button } from '../../../components/ui/Button';
+import { Tabs } from '../../../components/data/Tabs';
+import { AdvanceDialog } from './AdvanceDialog';
+import { AdvanceList } from './AdvanceList';
+import { MonthlyTotals } from './MonthlyTotals';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface EmployeeLookup {
   id: string;
@@ -32,6 +37,7 @@ interface EmployeeLookup {
 }
 
 const defaults = {
+  tab: 'salary',
   q: '',
   employeeId: '',
   status: '',
@@ -57,6 +63,15 @@ export function SalaryPage() {
 
   const [params, setParams] = useQueryParams(defaults);
   const q = useDebounced(params.q, 300);
+  const advanceTab = params.tab === 'advance';
+  // undefined = closed, null = new advance, otherwise the one being edited
+  const [editing, setEditing] = useState<AdvanceDto | null | undefined>(undefined);
+  const sharedFilters = {
+    employeeId: params.employeeId,
+    fromMonth: params.fromMonth,
+    toMonth: params.toMonth,
+    q,
+  };
 
   const employees = useQuery({
     queryKey: ['salary', 'employee-lookup'],
@@ -77,6 +92,7 @@ export function SalaryPage() {
         page: Number(params.page),
         pageSize: PAGE_SIZE,
       }),
+    enabled: !advanceTab,
   });
 
   const rows = result.data?.data ?? [];
@@ -91,7 +107,7 @@ export function SalaryPage() {
           <div>
             {row.employee.name}
             <div className="text-xs text-muted">
-              {row.employee.employeeCode}
+              {formatEmployeeCode(row.employee.employeeCode)}
             </div>
           </div>
         ),
@@ -152,15 +168,30 @@ export function SalaryPage() {
       <PageHeader fab
         title={t('salary.title')}
         actions={
-          <Button
-            onClick={() => navigate('/admin/salary/new')}
-          >
-            {t('salary.add')}
-          </Button>
+          advanceTab ? (
+            <Button onClick={() => setEditing(null)}>
+              {t('advance.give')}
+            </Button>
+          ) : (
+            <Button
+              onClick={() => navigate('/admin/salary/new')}
+            >
+              {t('salary.add')}
+            </Button>
+          )
         }
       />
 
-      <SummaryStrip
+      <Tabs
+        tabs={[
+          { key: 'salary', label: t('advance.tabSalary') },
+          { key: 'advance', label: t('advance.tab') },
+        ]}
+        value={advanceTab ? 'advance' : 'salary'}
+        onChange={(tab) => setParams({ tab })}
+      />
+
+      {!advanceTab && <SummaryStrip
         items={[
           {
             label: t('salary.total'),
@@ -189,7 +220,7 @@ export function SalaryPage() {
             tone: 'warn',
           },
         ]}
-      />
+      />}
 
       <MobileFilters active={Boolean(params.q || params.employeeId || params.status || params.fromMonth || params.toMonth)}>
       <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -210,13 +241,13 @@ export function SalaryPage() {
           getId={(employee) => employee.id}
           getLabel={(employee) => employee.name}
           getSublabel={(employee) =>
-            employee.employeeCode
+            formatEmployeeCode(employee.employeeCode)
           }
           placeholder={t('salary.employee')}
           emptyText={t('salary.noResults')}
         />
 
-        <Select
+        {!advanceTab && <Select
           value={params.status}
           onChange={(status) => setParams({ status })}
           placeholder={t('salary.allStatuses')}
@@ -229,7 +260,7 @@ export function SalaryPage() {
             value,
             label: t(`status.${value}`),
           }))}
-        />
+        />}
 
         <MonthInput
           hint={t('picker.fromMonth')}
@@ -251,7 +282,7 @@ export function SalaryPage() {
           aria-label={t('common.to')}
         />
 
-        <Select
+        {!advanceTab && <Select
           value={params.sort}
           onChange={(sort) => setParams({ sort })}
           options={[
@@ -268,9 +299,20 @@ export function SalaryPage() {
               label: t('salary.sortHighest'),
             },
           ]}
-        />
+        />}
       </section>
       </MobileFilters>
+
+      {advanceTab ? (
+        <AdvanceList
+          filters={sharedFilters}
+          page={Number(params.page)}
+          onPageChange={(page) => setParams({ page: String(page) })}
+          onEdit={setEditing}
+        />
+      ) : (
+      <>
+      <MonthlyTotals filters={sharedFilters} />
 
       <ResponsiveList
         rows={rows}
@@ -300,7 +342,7 @@ export function SalaryPage() {
             </div>
 
             <div className="text-xs text-muted">
-              {row.employee.employeeCode} ·{' '}
+              {formatEmployeeCode(row.employee.employeeCode)} ·{' '}
               {formatMonth(row.periodMonth)}
             </div>
 
@@ -334,6 +376,17 @@ export function SalaryPage() {
           setParams({ page: String(page) })
         }
       />
+      </>
+      )}
+
+      {editing !== undefined && (
+        <AdvanceDialog
+          advance={editing}
+          employees={employees.data ?? []}
+          employeesLoading={employees.isLoading}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </div>
   );
 }

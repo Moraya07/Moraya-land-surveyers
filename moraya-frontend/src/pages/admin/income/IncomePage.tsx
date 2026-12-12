@@ -13,6 +13,7 @@ import { Pagination } from '../../../components/data/Pagination';
 import { Money } from '../../../components/data/Money';
 import { DateText } from '../../../components/data/DateText';
 import { StatusBadge } from '../../../components/data/StatusBadge';
+import { SiteClientSelect } from '../../../components/ui/fields/SiteClientSelect';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
 import { Select } from '../../../components/ui/fields/Select';
 import { DateInput } from '../../../components/ui/fields/DateInput';
@@ -59,12 +60,6 @@ export function IncomePage() {
         page: 1,
         pageSize: 20,
       }),
-  });
-
-  const clients = useQuery({
-    queryKey: ['sites', 'clients'],
-    queryFn: () => api.get<string[]>('/sites/clients'),
-    staleTime: 300000,
   });
 
   const result = useQuery({
@@ -237,7 +232,7 @@ export function IncomePage() {
         <SearchSelect<SiteDto>
           value={params.siteId || null}
           onChange={(siteId) =>
-            setParams({ siteId: siteId ?? '' })
+            setParams({ siteId: siteId ?? '', clientName: '' })
           }
           items={siteItems}
           getId={(site) => site.id}
@@ -248,16 +243,11 @@ export function IncomePage() {
           onSearch={setSiteSearch}
         />
 
-        <Select
+        <SiteClientSelect
+          siteId={params.siteId}
           value={params.clientName}
-          onChange={(clientName) =>
-            setParams({ clientName })
-          }
+          onChange={(clientName) => setParams({ clientName })}
           placeholder={t('income.allClients')}
-          options={(clients.data ?? []).map((client) => ({
-            value: client,
-            label: client,
-          }))}
         />
 
         <DateInput

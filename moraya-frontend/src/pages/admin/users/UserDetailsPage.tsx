@@ -20,6 +20,7 @@ import { Checkbox } from '../../../components/ui/fields/Checkbox';
 import { Textarea } from '../../../components/ui/fields/Textarea';
 import { ReasonDialog } from '../../../components/ui/ReasonDialog';
 import { useToast } from '../../../components/ui/Toast';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface PermissionCatalogItem { key: Permission; label: string; description: string }
 
@@ -93,7 +94,7 @@ export function UserDetailsPage() {
       <Section>
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={target.name} employeeId={target.id} photoVersion={target.photoUpdatedAt} size={56} />
-          <div className="min-w-0 flex-1"><h2 className="text-base font-semibold text-ink">{target.name}</h2><p className="text-sm text-muted">{target.employeeCode}</p><div className="mt-2 flex flex-wrap gap-2"><StatusBadge kind="role" status={target.role} /><StatusBadge kind="employee" status={target.status} /></div></div>
+          <div className="min-w-0 flex-1"><h2 className="text-base font-semibold text-ink">{target.name}</h2><p className="text-sm text-muted">{formatEmployeeCode(target.employeeCode)}</p><div className="mt-2 flex flex-wrap gap-2"><StatusBadge kind="role" status={target.role} /><StatusBadge kind="employee" status={target.status} /></div></div>
         </div>
         <div className="mt-5"><KeyValueList items={[
           { label: t('userDetails.fields.email'), value: target.email },

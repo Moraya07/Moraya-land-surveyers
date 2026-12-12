@@ -19,6 +19,7 @@ import { useToast } from '../../components/ui/Toast';
 import { useT } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 import { isAcceptedPhotoType, prepareProfilePhoto } from '../../lib/photo';
+import { formatEmployeeCode } from '../../lib/employeeCode';
 
 export function ProfilePage() {
   const { user, isAdmin, isMainAdmin, logout, refreshMe } = useAuth();
@@ -154,7 +155,7 @@ export function ProfilePage() {
 
   const detailItems = [
     { label: t('common.name'), value: user.name },
-    { label: t('profile.employeeId'), value: user.employeeCode },
+    { label: t('profile.employeeId'), value: formatEmployeeCode(user.employeeCode) },
     { label: t('common.email'), value: user.email },
     { label: t('common.designation'), value: user.designation },
     { label: t('common.role'), value: t(`role.${user.role}`) },
@@ -179,7 +180,7 @@ export function ProfilePage() {
             </h2>
 
             <p className="mt-1 text-sm text-muted">
-              {user.employeeCode}
+              {formatEmployeeCode(user.employeeCode)}
             </p>
 
             <div className="mt-2 flex justify-center sm:justify-start">

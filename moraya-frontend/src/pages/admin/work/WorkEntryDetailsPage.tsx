@@ -1,3 +1,4 @@
+import { categoryText } from '../../../lib/categories';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -18,6 +19,7 @@ import { ReasonDialog } from '../../../components/ui/ReasonDialog';
 import { useT } from '../../../i18n';
 import { formatDateTime } from '../../../lib/format';
 import { useToast } from '../../../components/ui/Toast';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 type ReviewAction = 'request-changes' | 'reject' | 'cancel';
 type DialogAction = 'approve' | ReviewAction | null;
@@ -25,7 +27,7 @@ type DialogAction = 'approve' | ReviewAction | null;
 export function WorkEntryDetailsPage() {
   const { id = '' } = useParams();
   const { t } = useT();
-  const { can, user } = useAuth();
+  const { can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [dialogAction, setDialogAction] = useState<DialogAction>(null);
@@ -38,7 +40,6 @@ export function WorkEntryDetailsPage() {
   });
 
   const detail = detailQuery.data;
-  const ownEntry = Boolean(detail && user?.employeeId === detail.surveyor.id);
   const hasVerification = can('verification');
   const isPending = detail?.status === 'PENDING_VERIFICATION';
   const canCancel =
@@ -136,20 +137,17 @@ export function WorkEntryDetailsPage() {
               {isPending && (
                 <>
                   <Button
-                    disabled={ownEntry}
                     onClick={() => openAction('approve')}
                   >
                     {t('workDetails.actions.approve')}
                   </Button>
                   <Button
-                    disabled={ownEntry}
                     variant="secondary"
                     onClick={() => openAction('request-changes')}
                   >
                     {t('workDetails.actions.requestChanges')}
                   </Button>
                   <Button
-                    disabled={ownEntry}
                     variant="danger"
                     onClick={() => openAction('reject')}
                   >
@@ -159,7 +157,6 @@ export function WorkEntryDetailsPage() {
               )}
               {canCancel && (
                 <Button
-                  disabled={ownEntry}
                   variant="danger"
                   onClick={() => openAction('cancel')}
                 >
@@ -221,7 +218,7 @@ export function WorkEntryDetailsPage() {
                 <span>
                   {detail.surveyor.name}{' '}
                   <span className="text-muted">
-                    ({detail.surveyor.employeeCode})
+                    ({formatEmployeeCode(detail.surveyor.employeeCode)})
                   </span>
                 </span>
               ),
@@ -229,7 +226,7 @@ export function WorkEntryDetailsPage() {
             {
               label: t('workDetails.fields.assistant'),
               value: detail.assistant
-                ? `${detail.assistant.name} (${detail.assistant.employeeCode})`
+                ? `${detail.assistant.name} (${formatEmployeeCode(detail.assistant.employeeCode)})`
                 : null,
             },
             {
@@ -270,7 +267,7 @@ export function WorkEntryDetailsPage() {
               },
               {
                 label: t('workDetails.fields.category'),
-                value: t(`category.${detail.expense.category}`),
+                value: categoryText(detail.expense, t),
               },
               {
                 label: t('common.status'),
@@ -330,12 +327,6 @@ export function WorkEntryDetailsPage() {
           </ol>
         )}
       </Section>
-
-      {ownEntry && hasVerification && (
-        <p className="rounded-lg border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
-          {t('workDetails.ownEntry')}
-        </p>
-      )}
 
       <ConfirmDialog
         open={dialogAction === 'approve'}

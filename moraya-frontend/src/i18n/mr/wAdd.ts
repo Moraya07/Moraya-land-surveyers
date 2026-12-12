@@ -8,6 +8,8 @@ export default {
   "wAdd.assistantNone": "सहाय्यक नाही",
   "wAdd.expense": "माझा खर्च",
   "wAdd.category": "प्रकार",
+  "wAdd.categoryHint": "एक किंवा अधिक निवडा.",
+  "wAdd.categoryRequired": "किमान एक प्रकार निवडा.",
   "wAdd.expenseNote": "खर्चाची नोंद",
   "wAdd.remarks": "शेरा",
   "wAdd.submit": "पाठवा",
@@ -19,4 +21,9 @@ export default {
   "wAdd.amountRange": "रक्कम ₹1 ते ₹1,00,000 दरम्यान असावी.",
   "wAdd.noSites": "सक्रिय साइट सापडल्या नाहीत.",
   "wAdd.noAssistants": "सहाय्यक सापडले नाहीत.",
+  "wAdd.worker": "काम कोणी केले",
+  "wAdd.workerHint": "स्वतः किंवा कोणताही कर्मचारी निवडा.",
+  "wAdd.workerPlaceholder": "कर्मचारी निवडा",
+  "wAdd.you": "(तुम्ही)",
+  "wAdd.expenseAdmin": "खर्च (या कर्मचाऱ्याचा)",
 };

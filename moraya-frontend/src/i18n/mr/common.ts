@@ -159,6 +159,10 @@ const common = {
   'errors.CONFIG': 'अ‍ॅप सर्व्हरशी जोडलेले नाही. कृपया प्रशासकाशी संपर्क साधा.',
   'errors.RESET_LINK_INVALID': 'ही रीसेट लिंक चुकीची आहे किंवा तिची मुदत संपली आहे. कृपया नवीन लिंक मागवा.',
   'errors.PHOTO_TOO_LARGE': 'फोटो खूप मोठा आहे. लहान फोटो निवडा.',
+  'siteClient.chooseSite': 'आधी साइट निवडा.',
+  'siteClient.loading': 'क्लायंट लोड होत आहेत...',
+  'siteClient.none': 'या साइटला क्लायंट नाही.',
+  'siteClient.error': 'क्लायंट लोड करता आले नाहीत.',
 };
 
 export default common;

@@ -13,7 +13,11 @@ const dictionary = {
   "incomeDetails.cancel.title": "उत्पन्न रद्द करा",
   "incomeDetails.cancel.description": "हे उत्पन्न रद्द केले जाईल. कारण द्या (५–३०० अक्षरे).",
   "incomeDetails.cancel.reason": "कारण",
-  "incomeDetails.cancel.confirm": "उत्पन्न रद्द करा"
+  "incomeDetails.cancel.confirm": "उत्पन्न रद्द करा",
+  "incomeDetails.markReceived": "मिळाले म्हणून नोंदवा",
+  "incomeDetails.markReceivedReason": "भेट दर मिळाला",
+  "incomeDetails.visitBanner": "हा सादर केलेल्या कामाच्या नोंदीचा भेट दर आहे. पैसे मिळाल्यावर 'मिळाले' नोंदवा.",
+  "incomeDetails.viewWork": "कामाची नोंद पहा",
 };
 
 export default dictionary;

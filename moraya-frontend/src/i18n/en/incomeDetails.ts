@@ -13,7 +13,11 @@ const dictionary = {
   "incomeDetails.cancel.title": "Cancel income",
   "incomeDetails.cancel.description": "This income will be marked as cancelled. Enter a reason (5–300 characters).",
   "incomeDetails.cancel.reason": "Reason",
-  "incomeDetails.cancel.confirm": "Cancel income"
+  "incomeDetails.cancel.confirm": "Cancel income",
+  "incomeDetails.markReceived": "Mark as received",
+  "incomeDetails.markReceivedReason": "Visit rate received",
+  "incomeDetails.visitBanner": "This is the visit rate of a submitted work entry. Mark it received when the money comes in.",
+  "incomeDetails.viewWork": "View work entry",
 };
 
 export default dictionary;

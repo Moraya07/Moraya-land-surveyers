@@ -85,6 +85,83 @@
 .doc-notes li + li { margin-top: 4px; }
 .keep-together, .doc-table tr { break-inside: avoid; page-break-inside: avoid; }
 
+/* ---- Invoice: layout of the "BILL 1" sheet (INVOICE_MS_25.xlsx, see BILL_SPEC.md) ---- */
+.bill { --bill-navy: #203864; color: #000; font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; font-size: 11pt; line-height: 1.3; }
+.bill-head { position: relative; text-align: center; }
+.bill-logo { position: absolute; left: 0; top: 0; display: block; width: auto; height: 46pt; object-fit: contain; }
+.bill-company { margin: 0; color: #f06; font-family: 'Times New Roman', Times, serif; font-size: 22pt; font-weight: 700; line-height: 1.25; }
+.bill-services { font-family: 'Times New Roman', Times, serif; font-size: 12pt; font-weight: 700; }
+.bill-address, .bill-contact { color: #36f; font-family: 'Times New Roman', Times, serif; font-size: 12pt; overflow-wrap: anywhere; }
+.bill-rule { height: 0; margin: 4pt 0 30pt; border-top: 3pt solid #000; }
+.bill-title { position: relative; padding: 2pt 0; border: 1.5pt solid #000; font-family: 'Times New Roman', Times, serif; font-size: 14pt; font-weight: 700; line-height: 1.3; text-align: center; }
+.bill-tag { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); padding: 1px 6px; border: .75pt solid #000; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 9pt; font-weight: 700; }
+.bill-details { display: grid; grid-template-columns: 9.7fr 41.75fr 8.74fr 10.68fr 13.59fr 15.53fr; align-items: start; margin-top: -1.5pt; padding: 1pt 0; border: 1.5pt solid #000; font-size: 12pt; font-weight: 700; }
+.bill-d-label { grid-column: 1; padding-left: 2px; }
+.bill-d-value { grid-column: 2 / 4; min-width: 0; overflow-wrap: anywhere; }
+.bill-d-right { grid-column: 4 / 7; font-family: 'Times New Roman', Times, serif; font-size: 11pt; text-align: center; overflow-wrap: anywhere; }
+.bill-d-date { font-size: 12pt; }
+.bill-table { width: 100%; margin-top: -1.5pt; border-collapse: collapse; table-layout: fixed; font-size: 12pt; text-align: center; }
+.bill-table th, .bill-table td { padding: 2pt 3pt; border: .75pt solid #000; border-top-width: 1.5pt; border-bottom-width: 1.5pt; vertical-align: middle; overflow-wrap: anywhere; }
+.bill-table th { font-weight: 400; }
+.bill-table tbody tr { height: 58.5pt; }
+.bill-table td:first-child, .bill-table th:first-child { border-left-width: 1.5pt; }
+.bill-table td:last-child, .bill-table th:last-child { border-right-width: 1.5pt; }
+.bill-table thead { display: table-header-group; }
+.bill-table tr { break-inside: avoid; page-break-inside: avoid; }
+.bill-total { display: grid; grid-template-columns: 60.9fr 24.3fr 15.5fr; margin-top: -1.5pt; font-size: 12pt; text-align: center; }
+.bill-total-label { grid-column: 2; padding: 1pt 0; border: 1.5pt solid #000; }
+.bill-total-value { grid-column: 3; padding: 1pt 0; border: 1.5pt solid #000; border-left: 0; }
+.bill-words { margin: 6pt 0 0; font-size: 11pt; overflow-wrap: anywhere; }
+.bill-sign { display: grid; grid-template-columns: 60.2fr 39.8fr; margin-top: 30pt; }
+.bill-sign-box { grid-column: 2; }
+.bill-sign-label { font-size: 11pt; }
+.bill-sign-image { display: flex; align-items: center; min-height: 52pt; margin-top: 4pt; }
+.bill-sign-image img { display: block; max-width: 100%; max-height: 56pt; object-fit: contain; }
+.bill-bank { margin-top: 10pt; font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.45; overflow-wrap: anywhere; }
+.bill-bank-name { padding-left: 48px; text-indent: -48px; }
+.bill-foot { margin-top: 40pt; }
+.bill-foot-rule { height: 0; border-top: 3pt solid var(--bill-navy); }
+.bill-note { margin-top: 2pt; color: var(--bill-navy); font-family: 'Times New Roman', Times, serif; font-size: 11pt; font-weight: 700; overflow-wrap: anywhere; }
+.bill-email { color: var(--bill-navy); font-family: 'Times New Roman', Times, serif; font-size: 11pt; font-style: italic; font-weight: 700; text-align: center; white-space: pre-wrap; }
+
+/* ---- Reports: the same sheet look as the invoice (shared template, see ReportDocument.tsx) ---- */
+.bill-report { font-family: Calibri, Carlito, 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif; }
+.bill-report .bill-title { padding: 3pt 96px; overflow-wrap: anywhere; }
+.bill-info { display: flex; align-items: flex-start; justify-content: space-between; gap: 12pt; margin-top: -1.5pt; padding: 2pt 4pt; border: 1.5pt solid #000; font-size: 12pt; font-weight: 700; }
+.bill-info-lines { flex: 1 1 auto; min-width: 0; }
+.bill-info-line { display: grid; grid-template-columns: 86pt minmax(0, 1fr); gap: 4pt; }
+.bill-info-label { white-space: nowrap; }
+.bill-info-value { min-width: 0; overflow-wrap: anywhere; }
+.bill-info-right { flex: 0 0 auto; font-family: 'Times New Roman', Times, serif; font-size: 11pt; text-align: center; white-space: nowrap; }
+.bill-info-time { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 9pt; font-weight: 400; }
+.bill-rtable { width: 100%; margin-top: -1.5pt; border-collapse: collapse; font-size: 11pt; }
+.bill-report-wide .bill-rtable { font-size: 9pt; }
+.bill-rtable th, .bill-rtable td { padding: 3pt 4pt; border: .75pt solid #000; vertical-align: middle; }
+.bill-rtable th { border-top-width: 1.5pt; border-bottom-width: 1.5pt; font-weight: 400; text-align: center; }
+.bill-rtable th:first-child, .bill-rtable td:first-child { border-left-width: 1.5pt; }
+.bill-rtable th:last-child, .bill-rtable td:last-child { border-right-width: 1.5pt; }
+.bill-rtable tbody tr:last-child td { border-bottom-width: 1.5pt; }
+.bill-rtable thead { display: table-header-group; }
+.bill-rtable tr { break-inside: avoid; page-break-inside: avoid; }
+.bill-rtable .bill-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bill-rtable .bill-ctr { text-align: center; }
+.bill-rtable .bill-nowrap { white-space: nowrap; }
+.bill-rtable .bill-text { min-width: 9ch; overflow-wrap: anywhere; }
+.bill-rtable .bill-rtotal td { border-top-width: 1.5pt; border-bottom-width: 1.5pt; font-weight: 700; }
+.bill-rtable .bill-empty { padding: 24pt 6pt; text-align: center; }
+.bill-box { margin-top: 10pt; border: 1.5pt solid #000; font-size: 11pt; }
+.bill-box-title { padding: 2pt 6pt; border-bottom: .75pt solid #000; font-weight: 700; text-align: center; }
+.bill-box-row { display: flex; justify-content: space-between; gap: 12pt; padding: 2pt 6pt; border-bottom: .75pt solid #000; }
+.bill-box-row:last-child { border-bottom: 0; }
+.bill-box-row strong { font-variant-numeric: tabular-nums; text-align: right; }
+.bill-box-pending { border-style: dashed; }
+.bill-notes { margin: 8pt 0 0; padding-left: 16pt; font-size: 10pt; }
+.bill-notes li + li { margin-top: 3pt; }
+.bill-report .bill-sign { margin-top: 24pt; }
+.bill-report .bill-end { break-inside: avoid; page-break-inside: avoid; }
+.bill-report .bill-info, .bill-report .bill-title { break-after: avoid; page-break-after: avoid; }
+.bill-report .bill-foot { margin-top: 28pt; }
+
 @media (max-width: 819px) {
   .doc-page { transform: scale(.9); transform-origin: top center; margin-top: 18px; margin-bottom: -112px; }
 }
@@ -155,6 +232,11 @@
   .doc-print-root .doc-report-heading,
   .doc-print-root .doc-report-subline { break-after: avoid; page-break-after: avoid; }
   .doc-print-root .doc-footer { break-inside: avoid; }
+  .doc-print-root .bill-table thead { display: table-header-group !important; }
+  .doc-print-root .bill-rtable thead { display: table-header-group !important; }
+  .doc-print-root .bill-rtable tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .doc-print-root .bill-report-wide { font-size: 10pt; }
+  .doc-print-root .bill { font-size: 11pt; }
   .doc-print-root .doc-letterhead-rule {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

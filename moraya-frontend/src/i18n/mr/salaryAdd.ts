@@ -9,7 +9,6 @@ const dictionary = {
   'salaryAdd.paid': 'दिलेली रक्कम (INR)',
   'salaryAdd.credited': 'जमा तारीख',
   'salaryAdd.remarks': 'शेरा',
-  'salaryAdd.duplicate': 'या महिन्यासाठी पगाराची नोंद आधीपासून आहे.',
   'salaryAdd.save': 'पगार जतन करा',
   'salaryAdd.required': 'कर्मचारी आणि पगाराचा महिना निवडा.',
   'salaryAdd.amountRequired': 'शून्यापेक्षा जास्त पगाराची रक्कम भरा.',

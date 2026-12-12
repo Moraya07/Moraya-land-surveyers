@@ -20,6 +20,7 @@ import { Pagination } from '../../../components/data/Pagination';
 import { Select } from '../../../components/ui/fields/Select';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
 import { DateInput } from '../../../components/ui/fields/DateInput';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface AuditCatalog {
   entityTypes: string[];
@@ -238,7 +239,7 @@ export function AuditLogsPage() {
             getId={(item) => item.id}
             getLabel={(item) => item.name}
             getSublabel={(item) =>
-              `${item.employeeCode} · ${item.designation}`
+              `${formatEmployeeCode(item.employeeCode)} · ${item.designation}`
             }
             placeholder={t('audit.selectWho')}
             emptyText={t('audit.noPeople')}

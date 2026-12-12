@@ -29,7 +29,7 @@ const GROUPS: { key: string; members: string[] }[] = [
   },
   {
     key: 'nav.group.operations',
-    members: ['nav.work', 'nav.employees', 'nav.sites'],
+    members: ['nav.work', 'nav.addWork', 'nav.employees', 'nav.sites'],
   },
   {
     key: 'nav.group.finance',

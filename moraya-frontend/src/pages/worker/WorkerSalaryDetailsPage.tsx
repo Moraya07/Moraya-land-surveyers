@@ -12,6 +12,7 @@ import { KeyValueList } from '../../components/data/KeyValueList';
 import { StatusBadge } from '../../components/data/StatusBadge';
 import { Money } from '../../components/data/Money';
 import { EmptyState, ErrorState, SkeletonBlock } from '../../components/data/States';
+import { formatEmployeeCode } from '../../lib/employeeCode';
 
 export function WorkerSalaryDetailsPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -78,7 +79,7 @@ export function WorkerSalaryDetailsPage() {
       <Section title={t('wSalaryDetails.title')}>
         <KeyValueList
           items={[
-            { label: t('wSalaryDetails.fields.employeeId'), value: item.employee.employeeCode },
+            { label: t('wSalaryDetails.fields.employeeId'), value: formatEmployeeCode(item.employee.employeeCode) },
             { label: t('wSalaryDetails.fields.amount'), value: <Money paise={item.amountPaise} /> },
             { label: t('wSalaryDetails.fields.paid'), value: <Money paise={item.paidAmountPaise} /> },
             { label: t('wSalaryDetails.fields.pending'), value: <Money paise={item.pendingPaise} /> },

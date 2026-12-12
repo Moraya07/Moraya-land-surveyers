@@ -154,6 +154,37 @@ export function IncomeDetailsPage() {
       ),
   });
 
+  // One tap: the admin received the money (used for visit-rate income).
+  const markReceived = useMutation({
+    mutationFn: () =>
+      api.patch<IncomeListItem>(`/income/${id}`, {
+        status: 'RECEIVED',
+        incomeDate: new Date().toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Kolkata',
+        }),
+        reason: t('incomeDetails.markReceivedReason'),
+      }),
+
+    onSuccess: async () => {
+      await invalidate(
+        queryClient,
+        'income',
+        'sites',
+        'dashboard',
+        'invoices',
+      );
+
+      await detail.refetch();
+    },
+
+    onError: (e) =>
+      setError(
+        e instanceof Error
+          ? e.message
+          : t('incomeDetails.error'),
+      ),
+  });
+
   function openEdit() {
     if (!row) return;
 
@@ -200,6 +231,19 @@ export function IncomeDetailsPage() {
         actions={
           !locked && (
             <>
+              {(row.status === 'PENDING' ||
+                row.status === 'PARTIALLY_RECEIVED') && (
+                <Button
+                  loading={markReceived.isPending}
+                  onClick={() => {
+                    setError('');
+                    markReceived.mutate();
+                  }}
+                >
+                  {t('incomeDetails.markReceived')}
+                </Button>
+              )}
+
               <Button
                 variant="secondary"
                 onClick={openEdit}
@@ -255,6 +299,24 @@ export function IncomeDetailsPage() {
         {invoiceLinked && (
           <p className="mt-4 rounded-md bg-info-soft p-3 text-sm text-info">
             {t('incomeDetails.banner')}
+          </p>
+        )}
+
+        {row.workEntryId && (
+          <p className="mt-4 rounded-md bg-info-soft p-3 text-sm text-info">
+            {t('incomeDetails.visitBanner')}{' '}
+            <Link
+              className="underline"
+              to={`/admin/work/${row.workEntryId}`}
+            >
+              {t('incomeDetails.viewWork')}
+            </Link>
+          </p>
+        )}
+
+        {error && !editOpen && !cancelOpen && (
+          <p role="alert" className="mt-4 text-sm text-bad">
+            {error}
           </p>
         )}
 

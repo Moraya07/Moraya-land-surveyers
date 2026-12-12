@@ -14,6 +14,7 @@ import { MonthInput, DateInput } from '../../../components/ui/fields/DateInput';
 import { MoneyInput } from '../../../components/ui/fields/MoneyInput';
 import { Select } from '../../../components/ui/fields/Select';
 import { Textarea } from '../../../components/ui/fields/Textarea';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface EmployeeLookup {
   id: string;
@@ -23,14 +24,6 @@ interface EmployeeLookup {
 }
 
 type SalaryFormStatus = Exclude<SalaryStatus, 'CANCELLED'>;
-
-function getErrorCode(error: unknown): string | undefined {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code?: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-  }
-  return undefined;
-}
 
 export function AddSalaryPage() {
   const { t } = useT();
@@ -83,11 +76,6 @@ export function AddSalaryPage() {
       navigate(`/admin/salary/${salary.id}`);
     },
     onError: (mutationError) => {
-      if (getErrorCode(mutationError) === 'DUPLICATE') {
-        setFieldErrors((current) => ({ ...current, month: t('salaryAdd.duplicate') }));
-        setError('');
-        return;
-      }
       setError(mutationError instanceof Error ? mutationError.message : t('salaryAdd.error'));
     },
   });
@@ -125,7 +113,7 @@ export function AddSalaryPage() {
               items={employees}
               getId={(employee) => employee.id}
               getLabel={(employee) => employee.name}
-              getSublabel={(employee) => `${employee.employeeCode} · ${employee.designation}`}
+              getSublabel={(employee) => `${formatEmployeeCode(employee.employeeCode)} · ${employee.designation}`}
               loading={employeesQuery.isLoading}
               placeholder={t('salaryAdd.employeePlaceholder')}
               emptyText={t('salaryAdd.noEmployees')}

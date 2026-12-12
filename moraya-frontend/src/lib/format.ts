@@ -38,6 +38,29 @@ export function formatInr(paise: number): string {
   return negative ? `-${formatted}` : formatted;
 }
 
+/**
+ * Amount as the bill sheet shows it: plain digits, no thousands separator,
+ * no currency sign (Excel "General"). 3500000 -> "35000", 3500050 -> "35000.50".
+ */
+export function formatBillAmount(paise: number): string {
+  if (!Number.isSafeInteger(paise)) return '';
+
+  const negative = paise < 0;
+  const absolute = Math.abs(paise);
+  const rupees = Math.floor(absolute / 100);
+  const cents = absolute % 100;
+  const text = cents === 0 ? String(rupees) : `${rupees}.${String(cents).padStart(2, '0')}`;
+
+  return negative ? `-${text}` : text;
+}
+
+/** "2026-09-20" -> "20-09-2026" (separator is "-" or "/"). Other text is returned as it is. */
+export function formatBillDate(value: string, separator: '-' | '/' = '-'): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+
+  return match ? [match[3], match[2], match[1]].join(separator) : value;
+}
+
 export function formatMoney(paise: number): string {
   return `₹${formatInr(paise)}`;
 }

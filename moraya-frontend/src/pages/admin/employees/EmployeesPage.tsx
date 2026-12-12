@@ -16,6 +16,7 @@ import { Select } from '../../../components/ui/fields/Select';
 import { useT } from '../../../i18n';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 const DEFAULT_PARAMS = {
   q: '',
@@ -122,7 +123,7 @@ export function EmployeesPage() {
       header: t('employees.id'),
       render: (employee) => (
         <span className="font-medium tabular text-ink">
-          {employee.employeeCode}
+          {formatEmployeeCode(employee.employeeCode)}
         </span>
       ),
     },
@@ -254,7 +255,7 @@ export function EmployeesPage() {
                 {employee.name}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {employee.employeeCode} · {employee.designation}
+                {formatEmployeeCode(employee.employeeCode)} · {employee.designation}
               </p>
               <p className="mt-1 break-all text-xs text-muted">
                 {employee.email}

@@ -18,6 +18,7 @@ import { PasswordInput } from '../../../components/ui/fields/PasswordInput';
 import { Switch } from '../../../components/ui/fields/Switch';
 import { useT } from '../../../i18n';
 import { todayISO } from '../../../lib/format';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 import { useToast } from '../../../components/ui/Toast';
 
 const today = todayISO();
@@ -50,11 +51,6 @@ function buildEmployeeSchema(t: (key: string) => string) {
     name: z.string().trim()
       .min(2, t('employeeAdd.validationNameMin'))
       .max(100, t('employeeAdd.validationNameMax')),
-
-    employeeCode: z.string().trim().toUpperCase().regex(
-      /^[A-Z0-9-]{3,20}$/,
-      t('employeeAdd.validationCode'),
-    ),
 
     aadhaar: z.string().refine(
       (value) => /^[2-9]\d{11}$/.test(value.replace(/\s/g, '')),
@@ -97,7 +93,6 @@ type EmployeeFormValues = z.infer<
 
 const defaultValues: EmployeeFormValues = {
   name: '',
-  employeeCode: '',
   aadhaar: '',
   email: '',
   designation: '',
@@ -212,7 +207,6 @@ export function AddEmployeePage() {
     const payload = {
       ...values,
       aadhaar: values.aadhaar.replace(/\s/g, ''),
-      employeeCode: values.employeeCode.trim().toUpperCase(),
     };
 
     try {
@@ -223,7 +217,9 @@ export function AddEmployeePage() {
 
       await invalidate(queryClient, 'employees', 'lookup');
 
-      toast.success(t('employeeAdd.created'));
+      toast.success(
+        `${t('employeeAdd.created')} ${formatEmployeeCode(employee.employeeCode)}`,
+      );
 
       // Clear sensitive form values after successful creation.
       reset(defaultValues);
@@ -237,7 +233,6 @@ export function AddEmployeePage() {
 
       const applied = normalized
         ? applyFieldErrors(normalized, setError, {
-            employeeCode: 'employeeCode',
             email: 'email',
             aadhaar: 'aadhaar',
           })
@@ -252,7 +247,6 @@ export function AddEmployeePage() {
   });
 
   const nameField = register('name');
-  const codeField = register('employeeCode');
   const aadhaarField = register('aadhaar');
   const emailField = register('email');
   const designationField = register('designation');
@@ -302,26 +296,14 @@ export function AddEmployeePage() {
         <FormField
           label={t('employeeAdd.code')}
           htmlFor="employee-code"
-          required
           hint={t('employeeAdd.codeHint')}
-          error={errors.employeeCode?.message}
         >
           <TextInput
             id="employee-code"
-            autoCapitalize="characters"
-            maxLength={20}
-            {...codeField}
-            onChange={(event) => {
-              setValue(
-                'employeeCode',
-                event.currentTarget.value.toUpperCase(),
-                {
-                  shouldDirty: true,
-                  shouldValidate: Boolean(errors.employeeCode),
-                },
-              );
-            }}
-            invalid={Boolean(errors.employeeCode)}
+            value={t('employeeAdd.codeAuto')}
+            readOnly
+            disabled
+            aria-readonly="true"
           />
         </FormField>
 

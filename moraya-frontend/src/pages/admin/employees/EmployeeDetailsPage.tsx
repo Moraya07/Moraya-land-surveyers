@@ -1,3 +1,4 @@
+import { categoryText } from '../../../lib/categories';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
@@ -11,6 +12,7 @@ import type {
   ExpenseListItem,
   ListMeta,
   SalaryDto,
+  AdvanceDto,
   WorkEntryListItem,
 } from '../../../api/types';
 import { useAuth } from '../../../api/session';
@@ -33,7 +35,8 @@ import { PasswordInput } from '../../../components/ui/fields/PasswordInput';
 import { Switch } from '../../../components/ui/fields/Switch';
 import { TextInput } from '../../../components/ui/fields/TextInput';
 import { useT } from '../../../i18n';
-import { formatDateTime, formatMoney, formatMonth, todayISO } from '../../../lib/format';
+import { formatDateTime, formatMoney, formatMonth, todayISO, formatDate } from '../../../lib/format';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 import { useQueryParams } from '../../../lib/useQueryParams';
 
 const TAB_DEFAULTS = { tab: 'profile' };
@@ -47,7 +50,6 @@ const editSchema = z.object({
   designation: z.string().trim().min(2).max(60),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dateOfJoining: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  employeeCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,20}$/),
   email: z.string().trim().email(),
   salaryVisible: z.boolean(),
   aadhaar: z.string(),
@@ -118,7 +120,6 @@ function EditEmployeeDialog({
     designation: employee.designation,
     dateOfBirth: employee.dateOfBirth,
     dateOfJoining: employee.dateOfJoining,
-    employeeCode: employee.employeeCode,
     email: employee.email,
     salaryVisible: employee.salaryVisible,
     aadhaar: '',
@@ -132,7 +133,6 @@ function EditEmployeeDialog({
         designation: employee.designation,
         dateOfBirth: employee.dateOfBirth,
         dateOfJoining: employee.dateOfJoining,
-        employeeCode: employee.employeeCode,
         email: employee.email,
         salaryVisible: employee.salaryVisible,
         aadhaar: '',
@@ -163,7 +163,7 @@ function EditEmployeeDialog({
     const next = parsed.data;
     const body: Record<string, unknown> = {};
 
-    (['name', 'designation', 'dateOfBirth', 'dateOfJoining', 'employeeCode', 'email', 'salaryVisible'] as const)
+    (['name', 'designation', 'dateOfBirth', 'dateOfJoining', 'email', 'salaryVisible'] as const)
       .forEach((key) => {
         if (next[key] !== employee[key]) body[key] = next[key];
       });
@@ -248,12 +248,13 @@ function EditEmployeeDialog({
           </FormField>
         </div>
 
-        <FormField label={t('employeeDetails.employeeCode')} htmlFor="edit-employee-code" required>
+        <FormField label={t('employeeDetails.employeeCode')} htmlFor="edit-employee-code">
           <TextInput
             id="edit-employee-code"
-            value={values.employeeCode}
-            maxLength={20}
-            onChange={(event) => set('employeeCode', event.currentTarget.value.toUpperCase())}
+            value={formatEmployeeCode(employee.employeeCode)}
+            readOnly
+            disabled
+            aria-readonly="true"
           />
         </FormField>
 
@@ -419,6 +420,12 @@ export function EmployeeDetailsPage() {
       { employeeId: id, page: 1, pageSize: EXPENSE_PAGE_SIZE },
     ),
     enabled: Boolean(id && employee && activeTab === 'expenses' && canSeeWork),
+  });
+
+  const advanceQuery = useQuery({
+    queryKey: ['salary', 'advances', 'employee', id],
+    queryFn: () => api.getList<AdvanceDto>('/advances', { employeeId: id, page: 1, pageSize: SALARY_PAGE_SIZE }),
+    enabled: Boolean(id && employee && activeTab === 'salary' && canSeeSalary),
   });
 
   const salaryQuery = useQuery({
@@ -643,7 +650,7 @@ export function EmployeeDetailsPage() {
 
   const profileItems = [
     { label: t('employeeDetails.name'), value: employee.name },
-    { label: t('employeeDetails.employeeCode'), value: employee.employeeCode },
+    { label: t('employeeDetails.employeeCode'), value: formatEmployeeCode(employee.employeeCode) },
     { label: t('employeeDetails.email'), value: employee.email },
     { label: t('employeeDetails.designation'), value: employee.designation },
     { label: t('employeeDetails.dob'), value: <DateText value={employee.dateOfBirth} /> },
@@ -671,7 +678,7 @@ export function EmployeeDetailsPage() {
           <Avatar name={employee.name} employeeId={employee.id} photoVersion={employee.photoUpdatedAt} size={64} />
           <div className="min-w-0 flex-1">
             <h2 className="break-words text-lg font-semibold text-ink">{employee.name}</h2>
-            <p className="mt-1 text-sm text-muted">{employee.employeeCode}</p>
+            <p className="mt-1 text-sm text-muted">{formatEmployeeCode(employee.employeeCode)}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <StatusBadge kind="role" status={employee.role} />
               <StatusBadge kind="employee" status={employee.status} />
@@ -821,7 +828,7 @@ export function EmployeeDetailsPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">{item.expenseNo} · {item.site.name}</p>
                     <p className="mt-1 text-xs text-muted">
-                      <DateText value={item.expenseDate} /> · {t(`category.${item.category}`)}
+                      <DateText value={item.expenseDate} /> · {categoryText(item, t)}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -876,6 +883,40 @@ export function EmployeeDetailsPage() {
             </div>
           ) : (
             <EmptyState title={t('employeeDetails.noSalary')} />
+          )}
+        </Section>
+      )}
+
+      {activeTab === 'salary' && canSeeSalary && (
+        <Section
+          title={t('advance.tab')}
+          actions={
+            <Link
+              className="text-sm font-medium text-primary hover:underline"
+              to={`/admin/salary?tab=advance&employeeId=${encodeURIComponent(id)}`}
+            >
+              {t('employeeDetails.viewAll')}
+            </Link>
+          }
+        >
+          {advanceQuery.isPending ? (
+            <SkeletonBlock h="h-24" />
+          ) : advanceQuery.isError ? (
+            <ErrorState error={advanceQuery.error} onRetry={() => void advanceQuery.refetch()} />
+          ) : advanceQuery.data?.data.length ? (
+            <div className="divide-y divide-line">
+              {advanceQuery.data.data.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{formatDate(item.date)}</p>
+                    {item.note && <p className="mt-1 text-xs text-muted">{item.note}</p>}
+                  </div>
+                  <span className="text-sm font-semibold tabular text-ink">{formatMoney(item.amountPaise)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title={t('advance.empty')} />
           )}
         </Section>
       )}

@@ -1,3 +1,4 @@
+import { categoryText } from '../../lib/categories';
 import { Link, useParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -72,7 +73,7 @@ export function WorkerExpenseDetailsPage() {
           items={[
             { label: t('wExpenseDetails.fields.date'), value: formatDate(item.expenseDate) },
             { label: t('wExpenseDetails.fields.site'), value: item.site.name },
-            { label: t('wExpenseDetails.fields.category'), value: t(`category.${item.category}`) },
+            { label: t('wExpenseDetails.fields.category'), value: categoryText(item, t) },
             { label: t('wExpenseDetails.fields.note'), value: item.remarks },
             {
               label: t('wExpenseDetails.fields.workEntry'),

@@ -1,23 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { applyFieldErrors, friendlyError } from '../../api/errors';
-import type { WorkEntryDetail } from '../../api/types';
+import type { ExpenseCategory, WorkEntryDetail } from '../../api/types';
 import { useAuth } from '../../api/session';
 import { useT } from '../../i18n';
 import { todayISO } from '../../lib/format';
+import { categoriesOf, sameCategories } from '../../lib/categories';
 import { useDebounced } from '../../lib/useDebounced';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/fields/FormField';
 import { SearchSelect } from '../ui/fields/SearchSelect';
 import { DateInput, TimeInput } from '../ui/fields/DateInput';
 import { MoneyInput } from '../ui/fields/MoneyInput';
-import { SegmentedControl } from '../ui/fields/SegmentedControl';
+import { MultiChipSelect } from '../ui/fields/MultiChipSelect';
 import { TextInput } from '../ui/fields/TextInput';
 import { Textarea } from '../ui/fields/Textarea';
+import { formatEmployeeCode } from '../../lib/employeeCode';
 
 interface SitePick {
   id: string;
@@ -38,6 +40,11 @@ interface Props {
   mode: 'create' | 'edit';
   entry?: WorkEntryDetail;
   presetSiteId?: string;
+  /**
+   * Admin screen: an admin picks who the work is for (themselves or any
+   * employee). Only used when creating. Workers never see this.
+   */
+  adminMode?: boolean;
   onSaved: (
     entry: WorkEntryDetail,
     action: 'submitted' | 'draft' | 'updated',
@@ -45,23 +52,25 @@ interface Props {
 }
 
 interface Values {
+  surveyorId: string;
   siteId: string;
   workDate: string;
   workTime: string;
   assistantId: string | null;
   expenseAmount: number | null;
-  category: 'TRAVEL' | 'FOOD' | 'TRANSPORT' | 'OTHER';
+  categories: ExpenseCategory[];
   expenseNote: string;
   remarks: string;
 }
 
 const schema = z.object({
+  surveyorId: z.string().uuid(),
   siteId: z.string().uuid('Select a site.'),
   workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   workTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   assistantId: z.string().uuid().nullable(),
   expenseAmount: z.number().int().nullable(),
-  category: z.enum(['TRAVEL', 'FOOD', 'TRANSPORT', 'OTHER']),
+  categories: z.array(z.enum(['TRAVEL', 'FOOD', 'TRANSPORT', 'OTHER'])),
   expenseNote: z.string().max(200),
   remarks: z.string().max(500),
 }).superRefine((v, ctx) => {
@@ -70,6 +79,15 @@ const schema = z.object({
       code: z.ZodIssueCode.custom,
       path: ['expenseAmount'],
       message: 'Amount must be between ₹1 and ₹1,00,000.',
+    });
+  }
+
+  // An expense needs at least one category.
+  if (v.expenseAmount !== null && v.expenseAmount > 0 && v.categories.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['categories'],
+      message: 'Select at least one category.',
     });
   }
 
@@ -98,17 +116,19 @@ function currentTimeIST(): string {
   }).format(new Date());
 }
 
-export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
+export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, onSaved }: Props) {
   const { t } = useT();
   const { user } = useAuth();
 
   const [siteSearch, setSiteSearch] = useState('');
   const debouncedSiteSearch = useDebounced(siteSearch, 300);
   const [formError, setFormError] = useState('');
+  const errorRef = useRef<HTMLDivElement | null>(null);
 
   const sitesQuery = useQuery({
-    queryKey: ['wk', 'sites', 'pick', debouncedSiteSearch],
-    queryFn: () => api.getList<SitePick>('/worker/sites', {
+    queryKey: [adminMode ? 'sites' : 'wk', 'sites', 'pick', debouncedSiteSearch],
+    // An admin can pick any active site; a worker sees the worker list.
+    queryFn: () => api.getList<SitePick>(adminMode ? '/sites' : '/worker/sites', {
       status: 'ACTIVE',
       q: debouncedSiteSearch,
       pageSize: 50,
@@ -118,8 +138,10 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
   });
 
   const presetQuery = useQuery({
-    queryKey: ['wk', 'sites', 'detail', presetSiteId],
-    queryFn: () => api.get<SitePick>(`/worker/sites/${presetSiteId}`),
+    queryKey: [adminMode ? 'sites' : 'wk', 'sites', 'detail', presetSiteId],
+    queryFn: () => api.get<SitePick>(
+      adminMode ? `/sites/${presetSiteId}` : `/worker/sites/${presetSiteId}`,
+    ),
     enabled: Boolean(presetSiteId),
   });
 
@@ -146,7 +168,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
       : rows;
   }, [sitesQuery.data, entry, presetQuery.data]);
 
-  const employees = (employeeQuery.data ?? []).filter((e) => e.id !== user?.employeeId);
+  const allEmployees = employeeQuery.data ?? [];
 
   const {
     control,
@@ -159,19 +181,40 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
+      surveyorId: user?.employeeId ?? '',
       siteId: entry?.site.id ?? presetSiteId ?? '',
       workDate: entry?.workDate ?? todayISO(),
       workTime: entry?.workTime ?? currentTimeIST(),
       assistantId: entry?.assistant?.id ?? null,
       expenseAmount: entry?.expense?.amountPaise ?? null,
-      category: (entry?.expense?.category as Values['category']) ?? 'TRAVEL',
+      // Edit: show the categories already saved (old entries have just one).
+      categories: categoriesOf(entry?.expense),
       expenseNote: '',
       remarks: entry?.remarks ?? '',
     },
   });
 
+  // A failed save must be seen: the buttons are fixed at the bottom on mobile,
+  // so bring the error banner into view.
+  useEffect(() => {
+    if (formError) {
+      errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [formError]);
+
   const amount = watch('expenseAmount');
   const siteId = watch('siteId');
+  const surveyorId = watch('surveyorId');
+
+  // The assistant must be someone other than the person the work is for.
+  const assistants = allEmployees.filter((e) => e.id !== surveyorId);
+  // Admin picker: the admin themselves first, marked "(You)".
+  const surveyors = useMemo(() => {
+    const me = user?.employeeId;
+    return [...allEmployees].sort((a, b) =>
+      a.id === me ? -1 : b.id === me ? 1 : 0,
+    );
+  }, [allEmployees, user?.employeeId]);
 
   useEffect(() => {
     if (presetQuery.data && presetSiteId && !entry) {
@@ -192,13 +235,14 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
           : undefined
         : {
             amountPaise: values.expenseAmount,
-            category: values.category,
+            categories: values.categories,
             ...(values.expenseNote.trim()
               ? { remarks: values.expenseNote.trim() }
               : {}),
           };
 
     const body = {
+      ...(adminMode && mode === 'create' ? { surveyorId: values.surveyorId } : {}),
       siteId: values.siteId,
       workDate: values.workDate,
       workTime: values.workTime,
@@ -251,7 +295,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
           (
             !initialExpense ||
             values.expenseAmount !== initialExpense.amountPaise ||
-            values.category !== initialExpense.category ||
+            !sameCategories(values.categories, categoriesOf(initialExpense)) ||
             values.expenseNote.trim() !== ''
           )
         ) {
@@ -278,7 +322,10 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
       const mapped = applyFieldErrors<Values>(
         error,
         setError,
-        { 'expense.amountPaise': 'expenseAmount' },
+        {
+          'expense.amountPaise': 'expenseAmount',
+          'expense.categories': 'categories',
+        },
       );
 
       if (!mapped) setFormError(friendlyError(error, t));
@@ -295,9 +342,44 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
       noValidate
     >
       {formError && (
-        <div role="alert" className="rounded border border-bad bg-bad-soft px-3 py-3 text-sm text-bad">
+        <div ref={errorRef} role="alert" className="rounded border border-bad bg-bad-soft px-3 py-3 text-sm text-bad">
           {formError}
         </div>
+      )}
+
+      {adminMode && mode === 'create' && (
+        <FormField
+          label={t('wAdd.worker')}
+          htmlFor="work-worker"
+          required
+          hint={t('wAdd.workerHint')}
+          error={errors.surveyorId?.message}
+        >
+          <Controller
+            control={control}
+            name="surveyorId"
+            render={({ field }) => (
+              <SearchSelect<EmployeePick>
+                id="work-worker"
+                value={field.value || null}
+                onChange={(id) => {
+                  field.onChange(id ?? user?.employeeId ?? '');
+                  // The new person cannot also be their own assistant.
+                  if (id && id === watch('assistantId')) {
+                    setValue('assistantId', null, { shouldDirty: true });
+                  }
+                }}
+                items={surveyors}
+                getId={(e) => e.id}
+                getLabel={(e) => (e.id === user?.employeeId ? `${e.name} ${t('wAdd.you')}` : e.name)}
+                getSublabel={(e) => `${formatEmployeeCode(e.employeeCode)} · ${e.designation}`}
+                loading={employeeQuery.isLoading}
+                placeholder={t('wAdd.workerPlaceholder')}
+                emptyText={t('wAdd.noAssistants')}
+              />
+            )}
+          />
+        </FormField>
       )}
 
       <FormField label={t('wAdd.site')} htmlFor="work-site" required error={siteError}>
@@ -359,10 +441,10 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
               id="work-assistant"
               value={field.value}
               onChange={field.onChange}
-              items={employees}
+              items={assistants}
               getId={(e) => e.id}
               getLabel={(e) => e.name}
-              getSublabel={(e) => `${e.employeeCode} · ${e.designation}`}
+              getSublabel={(e) => `${formatEmployeeCode(e.employeeCode)} · ${e.designation}`}
               loading={employeeQuery.isLoading}
               placeholder={t('wAdd.assistantNone')}
               emptyText={t('wAdd.noAssistants')}
@@ -372,7 +454,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
         />
       </FormField>
 
-      <FormField label={t('wAdd.expense')} htmlFor="work-expense" error={errors.expenseAmount?.message}>
+      <FormField label={adminMode ? t('wAdd.expenseAdmin') : t('wAdd.expense')} htmlFor="work-expense" error={errors.expenseAmount?.message}>
         <Controller
           control={control}
           name="expenseAmount"
@@ -390,14 +472,30 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
 
       {amount !== null && amount > 0 && (
         <>
-          <FormField label={t('wAdd.category')} htmlFor="work-category">
+          <FormField
+            label={t('wAdd.category')}
+            htmlFor="work-category"
+            required
+            hint={t('wAdd.categoryHint')}
+            error={
+              errors.categories
+                ? errors.categories.type === 'server'
+                  ? errors.categories.message
+                  : t('wAdd.categoryRequired')
+                : undefined
+            }
+          >
             <Controller
               control={control}
-              name="category"
+              name="categories"
               render={({ field }) => (
-                <SegmentedControl
+                <MultiChipSelect<ExpenseCategory>
+                  id="work-category"
+                  ariaLabel={t('wAdd.category')}
                   value={field.value}
                   onChange={field.onChange}
+                  disabled={isSubmitting}
+                  invalid={Boolean(errors.categories)}
                   options={[
                     { value: 'TRAVEL', label: t('category.TRAVEL') },
                     { value: 'FOOD', label: t('category.FOOD') },
@@ -429,7 +527,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, onSaved }: Props) {
               : t('wAdd.submit')}
           </Button>
 
-          {(mode === 'create' || entry?.status === 'DRAFT') && (
+          {!adminMode && (mode === 'create' || entry?.status === 'DRAFT') && (
             <Button
               type="button"
               variant="secondary"

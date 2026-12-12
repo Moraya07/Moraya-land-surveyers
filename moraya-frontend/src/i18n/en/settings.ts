@@ -28,8 +28,6 @@ export default {
   'settings.bank.bankName': 'Bank name',
   'settings.bank.accountNumber': 'Account number',
   'settings.bank.accountHint': 'Enter 9 to 18 digits',
-  'settings.bank.maskedHint':
-    'Saved account: {account}. Enter the full account number to replace it; the current number is not returned by the server.',
   'settings.bank.ifsc': 'IFSC',
   'settings.bank.branch': 'Branch',
   'settings.bank.upiId': 'UPI ID',
@@ -39,4 +37,21 @@ export default {
     'Used in numbers like 2026/27/MS 25. Changing it affects only new invoices.',
   'settings.invoice.contactNote': 'Contact note',
   'settings.invoice.signatoryLabel': 'Signature label',
+
+  'settings.signature.title': 'Signature',
+  'settings.signature.hint':
+    'Printed on invoices and reports above the company name. Use a clear picture of the signature on a white or transparent background. JPEG, PNG or WebP.',
+  'settings.signature.alt': 'Saved signature',
+  'settings.signature.empty': 'No signature added yet.',
+  'settings.signature.choose': 'Choose image',
+  'settings.signature.change': 'Change signature',
+  'settings.signature.save': 'Save signature',
+  'settings.signature.previewNote': 'This is a preview. It is not saved until you press Save signature.',
+  'settings.signature.saved': 'Signature saved.',
+  'settings.signature.removed': 'Signature removed.',
+  'settings.signature.removeTitle': 'Remove signature?',
+  'settings.signature.removeMessage': 'Invoices and reports will be printed without a signature until you add a new one.',
+  'settings.signature.invalidType': 'Choose a JPEG, PNG or WebP image.',
+  'settings.signature.unreadable': 'That image could not be read. Try another one.',
+  'settings.signature.loadError': 'The saved signature could not be loaded.',
 };

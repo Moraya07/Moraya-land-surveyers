@@ -1,3 +1,4 @@
+import { categoryText } from '../../../lib/categories';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useState } from 'react';
@@ -17,6 +18,7 @@ import { ReasonDialog } from '../../../components/ui/ReasonDialog';
 import { useAuth } from '../../../api/session';
 import { useT } from '../../../i18n';
 import { useToast } from '../../../components/ui/Toast';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 export function ExpenseDetailsPage() {
   const { t } = useT();
@@ -146,7 +148,7 @@ export function ExpenseDetailsPage() {
                 <span>
                   {expense.employee.name}
                   <span className="ml-2 text-xs text-muted">
-                    {expense.employee.employeeCode}
+                    {formatEmployeeCode(expense.employee.employeeCode)}
                   </span>
                 </span>
               ),
@@ -168,7 +170,7 @@ export function ExpenseDetailsPage() {
             },
             {
               label: t('expenseDetails.fields.category'),
-              value: t(`category.${expense.category}`),
+              value: categoryText(expense, t),
             },
             {
               label: t('expenseDetails.fields.remarks'),

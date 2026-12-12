@@ -11,12 +11,14 @@ import { PageHeader } from '../../../components/data/PageHeader';
 import { Pagination } from '../../../components/data/Pagination';
 import { ResponsiveList, type ResponsiveColumn } from '../../../components/data/ResponsiveList';
 import { StatusBadge } from '../../../components/data/StatusBadge';
+import { Button } from '../../../components/ui/Button';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
 import { Select } from '../../../components/ui/fields/Select';
 import { useT } from '../../../i18n';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 const PAGE_SIZE = 25;
 const DEFAULT_PARAMS = {
@@ -189,7 +191,7 @@ export function WorkEntriesPage() {
       render: (row) => (
         <div>
           <p>{row.surveyor.name}</p>
-          <p className="text-xs text-muted">{row.surveyor.employeeCode}</p>
+          <p className="text-xs text-muted">{formatEmployeeCode(row.surveyor.employeeCode)}</p>
         </div>
       ),
     },
@@ -220,7 +222,15 @@ export function WorkEntriesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t('work.title')} />
+      <PageHeader
+        fab
+        title={t('work.title')}
+        actions={(
+          <Button type="button" onClick={() => navigate('/admin/work/new')}>
+            {t('wAdd.title')}
+          </Button>
+        )}
+      />
 
       <FilterBar
         search={{
@@ -264,7 +274,7 @@ export function WorkEntriesPage() {
             getId={(employee) => employee.id}
             getLabel={(employee) => employee.name}
             getSublabel={(employee) =>
-              `${employee.employeeCode} · ${employee.designation}`
+              `${formatEmployeeCode(employee.employeeCode)} · ${employee.designation}`
             }
             loading={employeesQuery.isPending}
             placeholder={t('work.employeePlaceholder')}

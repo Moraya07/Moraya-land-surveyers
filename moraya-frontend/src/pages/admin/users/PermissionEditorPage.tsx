@@ -15,6 +15,7 @@ import { Textarea } from '../../../components/ui/fields/Textarea';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../components/ui/Toast';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface PermissionCatalogItem { key: Permission; label: string; description: string }
 type PermissionGroup = { key: string; permissions: Permission[] };
@@ -90,7 +91,7 @@ export function PermissionEditorPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('permissionEditor.title')} backTo={`/admin/users/${id}`} subtitle={`${user.name} · ${user.employeeCode}`} />
+      <PageHeader title={t('permissionEditor.title')} backTo={`/admin/users/${id}`} subtitle={`${user.name} · ${formatEmployeeCode(user.employeeCode)}`} />
       <Section title={t('permissionEditor.permissions')}>
         <div className="space-y-5">{GROUPS.map((group) => <div key={group.key} className="space-y-2"><h3 className="text-sm font-semibold text-ink">{t(`permissionEditor.groups.${group.key}`)}</h3><div className="grid gap-2">{group.permissions.map(renderPermission)}</div></div>)}</div>
         {selected.length === 0 && <p className="mt-3 text-sm text-bad" role="alert">{t('permissionEditor.selectAtLeastOne')}</p>}

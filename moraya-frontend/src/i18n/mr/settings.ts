@@ -28,8 +28,6 @@ export default {
   'settings.bank.bankName': 'बँकेचे नाव',
   'settings.bank.accountNumber': 'खाते क्रमांक',
   'settings.bank.accountHint': '९ ते १८ अंक भरा',
-  'settings.bank.maskedHint':
-    'जतन केलेले खाते: {account}. बदलण्यासाठी पूर्ण खाते क्रमांक भरा; सर्व्हर सध्याचा पूर्ण क्रमांक देत नाही.',
   'settings.bank.ifsc': 'IFSC',
   'settings.bank.branch': 'शाखा',
   'settings.bank.upiId': 'UPI ID',
@@ -39,4 +37,21 @@ export default {
     'उदाहरण 2026/27/MS 25. बदल केल्यास फक्त नवीन Invoice क्रमांकांवर परिणाम होईल.',
   'settings.invoice.contactNote': 'संपर्काची नोंद',
   'settings.invoice.signatoryLabel': 'स्वाक्षरीखालील मजकूर',
+
+  'settings.signature.title': 'स्वाक्षरी',
+  'settings.signature.hint':
+    'Invoice आणि रिपोर्टवर कंपनीच्या नावाच्या वर छापली जाते. पांढऱ्या किंवा पारदर्शक पार्श्वभूमीवर स्वाक्षरीचा स्पष्ट फोटो वापरा. JPEG, PNG किंवा WebP.',
+  'settings.signature.alt': 'जतन केलेली स्वाक्षरी',
+  'settings.signature.empty': 'अजून स्वाक्षरी जोडलेली नाही.',
+  'settings.signature.choose': 'चित्र निवडा',
+  'settings.signature.change': 'स्वाक्षरी बदला',
+  'settings.signature.save': 'स्वाक्षरी जतन करा',
+  'settings.signature.previewNote': 'हा फक्त नमुना आहे. स्वाक्षरी जतन करा दाबेपर्यंत जतन होत नाही.',
+  'settings.signature.saved': 'स्वाक्षरी जतन झाली.',
+  'settings.signature.removed': 'स्वाक्षरी काढली.',
+  'settings.signature.removeTitle': 'स्वाक्षरी काढायची?',
+  'settings.signature.removeMessage': 'नवीन स्वाक्षरी जोडेपर्यंत Invoice आणि रिपोर्ट स्वाक्षरीशिवाय छापले जातील.',
+  'settings.signature.invalidType': 'JPEG, PNG किंवा WebP चित्र निवडा.',
+  'settings.signature.unreadable': 'हे चित्र वाचता आले नाही. दुसरे वापरून पहा.',
+  'settings.signature.loadError': 'जतन केलेली स्वाक्षरी लोड करता आली नाही.',
 };

@@ -1,3 +1,4 @@
+import { categoryText } from '../../../lib/categories';
 import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { ReasonDialog } from '../../../components/ui/ReasonDialog';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 const PAGE_SIZE = 25;
 const DEFAULT_PARAMS = { siteId: '', employeeId: '', from: '', to: '', page: '1' };
@@ -320,7 +322,7 @@ export function ApprovalsPage() {
               <div className="min-w-0">
                 <p className="font-semibold text-ink">{entry.surveyor.name}</p>
                 <p className="text-xs text-muted">
-                  {entry.surveyor.employeeCode} · {entry.entryNo}
+                  {formatEmployeeCode(entry.surveyor.employeeCode)} · {entry.entryNo}
                 </p>
               </div>
 
@@ -363,7 +365,7 @@ export function ApprovalsPage() {
                 </dd>
                 {entry.expense && (
                   <dd className="text-xs text-muted">
-                    {t(`category.${entry.expense.category}`)}
+                    {categoryText(entry.expense, t)}
                   </dd>
                 )}
               </div>
@@ -426,7 +428,7 @@ export function ApprovalsPage() {
             getId={(employee) => employee.id}
             getLabel={(employee) => employee.name}
             getSublabel={(employee) =>
-              `${employee.employeeCode} · ${employee.designation}`
+              `${formatEmployeeCode(employee.employeeCode)} · ${employee.designation}`
             }
             loading={employeeQuery.isPending}
             placeholder={t('approvals.employeePlaceholder')}

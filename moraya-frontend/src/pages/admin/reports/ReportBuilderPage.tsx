@@ -21,8 +21,10 @@ import {
 
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/fields/Select';
+import { SiteClientSelect } from '../../../components/ui/fields/SiteClientSelect';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
 import { DateInput } from '../../../components/ui/fields/DateInput';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface ReportCatalogItem {
   key: string;
@@ -50,14 +52,18 @@ interface FilterRule {
   required?: boolean;
 }
 
+const OVERALL_WORK_SITE_FILTERS: FilterRule[] = [
+  { name: 'site' },
+  { name: 'client' },
+  { name: 'employee' },
+  { name: 'designation' },
+  { name: 'status' },
+];
+
 const FILTERS: Record<string, FilterRule[]> = {
-  'overall-work-site': [
-    { name: 'site' },
-    { name: 'client' },
-    { name: 'employee' },
-    { name: 'designation' },
-    { name: 'status' },
-  ],
+  // Two Overall Work by Site reports: same filters on both.
+  'overall-work-site': OVERALL_WORK_SITE_FILTERS,
+  'overall-work-site-no-expense': OVERALL_WORK_SITE_FILTERS,
   'personal-employee-work': [
     { name: 'employee', required: true },
     { name: 'status' },
@@ -185,12 +191,6 @@ export function ReportBuilderPage() {
   const lookupQuery = useQuery({
     queryKey: ['lookup', 'employees'],
     queryFn: () => api.get<EmployeeLookupItem[]>('/employees/lookup'),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const clientsQuery = useQuery({
-    queryKey: ['sites', 'clients'],
-    queryFn: () => api.get<string[]>('/sites/clients'),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -423,7 +423,7 @@ export function ReportBuilderPage() {
                     getId={(item) => item.id}
                     getLabel={(item) => item.name}
                     getSublabel={(item) =>
-                      `${item.employeeCode} · ${item.designation}`
+                      `${formatEmployeeCode(item.employeeCode)} · ${item.designation}`
                     }
                     placeholder={t('reportBuilder.selectEmployee')}
                     emptyText={t('reportBuilder.noEmployees')}
@@ -438,7 +438,10 @@ export function ReportBuilderPage() {
                   {label('site')}
                   <SearchSelect<SiteDto>
                     value={siteId || null}
-                    onChange={(id) => setSiteId(id ?? '')}
+                    onChange={(id) => {
+                      setSiteId(id ?? '');
+                      setClient('');
+                    }}
                     items={sites}
                     getId={(item) => item.id}
                     getLabel={(item) => item.name}
@@ -460,14 +463,11 @@ export function ReportBuilderPage() {
               {has('client') && (
                 <label className="block space-y-1 text-sm font-medium">
                   {label('client')}
-                  <Select
+                  <SiteClientSelect
+                    siteId={siteId}
                     value={client}
                     onChange={setClient}
                     placeholder={t('reportBuilder.allClients')}
-                    options={(clientsQuery.data ?? []).map((name) => ({
-                      value: name,
-                      label: name,
-                    }))}
                   />
                 </label>
               )}

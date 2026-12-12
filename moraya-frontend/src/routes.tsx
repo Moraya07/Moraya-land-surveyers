@@ -328,6 +328,12 @@ const WorkerExpenseDetailsPage = lazy(() =>
   })),
 );
 
+const AdminAddWorkEntryPage = lazy(() =>
+  import('./pages/admin/work/AdminAddWorkEntryPage').then((m) => ({
+    default: m.AdminAddWorkEntryPage,
+  })),
+);
+
 const MySitesPage = lazy(() =>
   import('./pages/worker/MySitesPage').then((m) => ({
     default: m.MySitesPage,
@@ -494,6 +500,11 @@ export function AppRoutes() {
             <Route
               path="sites/:id"
               element={<Page><SiteDetailsPage /></Page>}
+            />
+
+            <Route
+              path="work/new"
+              element={<Page><AdminAddWorkEntryPage /></Page>}
             />
 
             <Route

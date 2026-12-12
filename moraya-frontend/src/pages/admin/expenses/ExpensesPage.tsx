@@ -1,3 +1,4 @@
+import { categoryText } from '../../../lib/categories';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -27,6 +28,7 @@ import { Select } from '../../../components/ui/fields/Select';
 import { useT } from '../../../i18n';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 const PAGE_SIZE = 25;
 
@@ -235,7 +237,7 @@ export function ExpensesPage() {
         <div>
           <p>{row.employee.name}</p>
           <p className="text-xs text-muted">
-            {row.employee.employeeCode}
+            {formatEmployeeCode(row.employee.employeeCode)}
           </p>
         </div>
       ),
@@ -248,7 +250,7 @@ export function ExpensesPage() {
     {
       key: 'category',
       header: t('expenses.category'),
-      render: (row) => t(`category.${row.category}`),
+      render: (row) => categoryText(row, t),
     },
     {
       key: 'amount',
@@ -370,7 +372,7 @@ export function ExpensesPage() {
             getId={(employee) => employee.id}
             getLabel={(employee) => employee.name}
             getSublabel={(employee) =>
-              `${employee.employeeCode} · ${employee.designation}`
+              `${formatEmployeeCode(employee.employeeCode)} · ${employee.designation}`
             }
             loading={employeesQuery.isPending}
             placeholder={t('expenses.employeePlaceholder')}
@@ -435,12 +437,12 @@ export function ExpensesPage() {
             <div>
               <p className="font-medium">{row.employee.name}</p>
               <p className="text-xs text-muted">
-                {row.employee.employeeCode}
+                {formatEmployeeCode(row.employee.employeeCode)}
               </p>
             </div>
 
             <p className="text-sm">
-              {row.site.name} · {t(`category.${row.category}`)}
+              {row.site.name} · {categoryText(row, t)}
             </p>
 
             <div className="flex justify-between border-t border-line pt-2 text-sm">

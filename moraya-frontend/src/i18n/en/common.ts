@@ -159,6 +159,10 @@ const common = {
   'errors.CONFIG': 'The app is not connected to its server. Please contact your administrator.',
   'errors.RESET_LINK_INVALID': 'This reset link is invalid or has expired. Please request a new one.',
   'errors.PHOTO_TOO_LARGE': 'The photo is too large. Choose a smaller one.',
+  'siteClient.chooseSite': 'Choose a site first.',
+  'siteClient.loading': 'Loading clients...',
+  'siteClient.none': 'This site has no client.',
+  'siteClient.error': 'Could not load the clients.',
 };
 
 export default common;

@@ -22,6 +22,7 @@ import { MoneyInput } from '../../../components/ui/fields/MoneyInput';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { Select } from '../../../components/ui/fields/Select';
 import { Textarea } from '../../../components/ui/fields/Textarea';
+import { formatEmployeeCode } from '../../../lib/employeeCode';
 
 interface SalaryDetail extends SalaryDto {
   history: AuditItem[];
@@ -242,7 +243,7 @@ export function SalaryDetailsPage() {
     <div className="space-y-5">
       <PageHeader
         title={salary.employee.name}
-        subtitle={`${salary.employee.employeeCode} · ${salary.employee.designation}`}
+        subtitle={`${formatEmployeeCode(salary.employee.employeeCode)} · ${salary.employee.designation}`}
         backTo="/admin/salary"
         actions={
           <>

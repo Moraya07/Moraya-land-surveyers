@@ -9,7 +9,6 @@ const dictionary = {
   'salaryAdd.paid': 'Paid amount (INR)',
   'salaryAdd.credited': 'Credited date',
   'salaryAdd.remarks': 'Remarks',
-  'salaryAdd.duplicate': 'A salary record for this month already exists.',
   'salaryAdd.save': 'Save salary',
   'salaryAdd.required': 'Select an employee and salary month.',
   'salaryAdd.amountRequired': 'Enter a salary amount greater than zero.',

@@ -318,6 +318,37 @@ export function formatGeneratedAt(value: string): string {
   return `${formatDateText(`${parts.year}-${parts.month}-${parts.day}`)}, ${time}`;
 }
 
+/**
+ * The company e-mail must appear once per document: in the footer, or inside the
+ * contact note when the note already has it. These helpers keep it out of the
+ * letterhead lines and out of the footer when the note repeats it.
+ */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function containsEmail(text: string | null | undefined, email: string | null | undefined): boolean {
+  const e = (email ?? '').trim().toLowerCase();
+  return e.length > 0 && (text ?? '').toLowerCase().includes(e);
+}
+
+/** Removes the e-mail (and an "Email Id-" label in front of it) from a line. */
+export function stripEmail(text: string, email: string | null | undefined): string {
+  const e = (email ?? '').trim();
+  if (!e) return text;
+  const pattern = new RegExp(`(?:e-?mail(?:\\s*id)?\\s*[-:\u2013]*\\s*)?${escapeRegExp(e)}`, 'gi');
+  return text.replace(pattern, '').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** The footer e-mail line, or '' when the contact note already shows the e-mail. */
+export function footerEmail(
+  note: string | null | undefined,
+  email: string | null | undefined,
+): string {
+  const e = (email ?? '').trim();
+  return e && !containsEmail(note, e) ? e : '';
+}
+
 export function companyLines(
   company: ReportCompany | null | undefined,
 ): string[] {
@@ -334,7 +365,8 @@ export function companyLines(
   if (company.pan.trim()) lines.push(`PAN No. : ${company.pan.trim()}`);
   if (company.gstin?.trim()) lines.push(`GSTIN : ${company.gstin.trim()}`);
 
-  return lines;
+  // The e-mail belongs in the footer, not in the letterhead.
+  return lines.map((line) => stripEmail(line, company.email)).filter((line) => line.length > 0);
 }
 
 

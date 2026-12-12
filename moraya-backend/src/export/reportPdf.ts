@@ -24,6 +24,7 @@ import {
   bankDetailLines,
   columnLabel,
   companyLines,
+  footerEmail,
   formatCellText,
   formatGeneratedAt,
   formatSummaryValue,
@@ -985,7 +986,8 @@ export async function renderReportPdf(
   const noteLines = result.contactNote?.trim()
     ? wrap(result.contactNote.trim(), regular, 8, contentWidth)
     : [];
-  const emailLine = company?.email.trim() ? `Email Id-     ${company.email.trim()}` : '';
+  const footerMail = footerEmail(result.contactNote, company?.email);
+  const emailLine = footerMail ? `Email Id-     ${footerMail}` : '';
   const endHeight =
     26 +
     (signHeight + 32) +

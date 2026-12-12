@@ -6,6 +6,21 @@ export function hasValue(value: string | null | undefined): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+/** The company e-mail is shown once: in the footer, or in the contact note if the note has it. */
+export function containsEmail(text: string | null | undefined, email: string | null | undefined): boolean {
+  const e = (email ?? '').trim().toLowerCase();
+  return e.length > 0 && (text ?? '').toLowerCase().includes(e);
+}
+
+/** Removes the e-mail (and an "Email Id-" label before it) from a letterhead line. */
+export function stripEmail(text: string, email: string | null | undefined): string {
+  const e = (email ?? '').trim();
+  if (!e) return text;
+  const escaped = e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?:e-?mail(?:\\s*id)?\\s*[-:\u2013]*\\s*)?${escaped}`, 'gi');
+  return text.replace(pattern, '').replace(/\s{2,}/g, ' ').trim();
+}
+
 interface DocSignatureProps {
   /** Company name above the signature (H21 of the reference sheet). */
   company: string;
@@ -69,7 +84,9 @@ export function DocContact({ note, email }: { note?: string | null; email?: stri
   return (
     <>
       {hasValue(note) && <p className="doc-contact-note">{note}</p>}
-      {hasValue(email) && <div className="doc-footer-email">Email Id-     {email}</div>}
+      {hasValue(email) && !containsEmail(note, email) && (
+        <div className="doc-footer-email">Email Id-     {email}</div>
+      )}
     </>
   );
 }

@@ -12,6 +12,7 @@ import {
 import { formatInr } from '../lib/money';
 
 import { embedSignature } from './signatureEmbed';
+import { footerEmail, stripEmail } from './reportFormat';
 
 export { renderReportPdf } from './reportPdf';
 
@@ -495,10 +496,13 @@ export async function renderInvoicePdf(
 
   cursor = 57;
 
-  if (data.company.servicesLine) {
+  const headServices = stripEmail(data.company.servicesLine, data.company.email);
+  const headAddress = stripEmail(data.company.address, data.company.email);
+
+  if (headServices) {
     drawCenteredText(
       page,
-      data.company.servicesLine,
+      headServices,
       cursor,
       8,
       fonts.regular,
@@ -507,10 +511,10 @@ export async function renderInvoicePdf(
     cursor += 14;
   }
 
-  if (data.company.address) {
+  if (headAddress) {
     drawCenteredText(
       page,
-      data.company.address,
+      headAddress,
       cursor,
       8,
       fonts.regular,
@@ -531,8 +535,8 @@ export async function renderInvoicePdf(
   }
 
   const taxLines = [
-    data.company.pan ? `PAN No. : ${data.company.pan}` : '',
-    data.company.gstin ? `GSTIN : ${data.company.gstin}` : '',
+    data.company.pan ? stripEmail(`PAN No. : ${data.company.pan}`, data.company.email) : '',
+    data.company.gstin ? stripEmail(`GSTIN : ${data.company.gstin}`, data.company.email) : '',
   ].filter(Boolean);
 
   if (taxLines.length > 0) {
@@ -777,8 +781,10 @@ export async function renderInvoicePdf(
     }
   }
 
-  if (data.company.email) {
-    footerLines.push({ text: `Email Id-     ${data.company.email}`, centered: true });
+  const footerMail = footerEmail(data.contactNote, data.company.email);
+
+  if (footerMail) {
+    footerLines.push({ text: `Email Id-     ${footerMail}`, centered: true });
   }
 
   if (footerLines.length > 0) {

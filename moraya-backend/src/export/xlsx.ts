@@ -11,6 +11,7 @@ import {
   bankDetailLines,
   columnLabel,
   companyLines,
+  footerEmail,
   formatCellText,
   formatGeneratedAt,
   hasTotalsRow,
@@ -636,7 +637,7 @@ function buildSheet(result: ReportResult): Sheet {
   }
 
   const noteText = result.contactNote?.trim() ?? '';
-  const emailText = result.company?.email.trim() ?? '';
+  const emailText = footerEmail(result.contactNote, result.company?.email);
 
   if (noteText || emailText) {
     put(current, { cells: [], height: 8 });

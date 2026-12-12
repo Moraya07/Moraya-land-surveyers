@@ -7,7 +7,7 @@ import type {
   VerificationStatus,
 } from '../../types/env';
 import { hasPermission } from '../../middleware/rbac';
-import { resolvePeriod } from '../../lib/dates';
+import { formatDateLabel, resolvePeriod } from '../../lib/dates';
 import { categoriesFromRow } from '../../lib/categories';
 
 import {
@@ -432,9 +432,21 @@ function buildActiveSites(
 export async function getAdminDashboard(
   db: SupabaseClient,
   auth: AuthContext,
-  requestedPeriod: Exclude<Period, 'custom'>,
+  requestedPeriod: Period,
+  customDate?: string,
 ) {
-  const period = resolvePeriod(requestedPeriod as Period);
+  // Custom = one calendar day picked by the admin. The same day is used
+  // for the totals and for the lists below, so the whole dashboard shows
+  // that day only.
+  const isCustom = requestedPeriod === 'custom';
+  const day = isCustom ? customDate : undefined;
+
+  const period = isCustom
+    ? {
+        ...resolvePeriod('custom', customDate, customDate),
+        label: formatDateLabel(customDate ?? ''),
+      }
+    : resolvePeriod(requestedPeriod);
 
   const canViewWork =
     hasPermission(auth, 'work_expense_view') ||
@@ -461,7 +473,7 @@ export async function getAdminDashboard(
     countActiveEmployees(db),
     countActiveSites(db),
     canViewVerification
-      ? countPendingVerification(db)
+      ? countPendingVerification(db, day)
       : Promise.resolve(0),
     canViewIncome
       ? getIncomeForPeriod(db, period.from, period.to)
@@ -473,16 +485,16 @@ export async function getAdminDashboard(
       ? getAllSalaryRows(db)
       : Promise.resolve([]),
     canViewWork
-      ? getRecentWork(db, 5)
+      ? getRecentWork(db, 5, day)
       : Promise.resolve([]),
     canViewWork
-      ? getRecentExpenses(db, 5)
+      ? getRecentExpenses(db, 5, day)
       : Promise.resolve([]),
     canViewIncome
-      ? getRecentIncome(db, 5)
+      ? getRecentIncome(db, 5, day)
       : Promise.resolve([]),
     canViewVerification
-      ? getPendingVerificationWork(db, 5)
+      ? getPendingVerificationWork(db, 5, day)
       : Promise.resolve([]),
     canViewSalary
       ? getSalaryPendingRows(db)
@@ -570,6 +582,7 @@ export async function getAdminDashboard(
 
   return {
     period: {
+      key: requestedPeriod,
       from: period.from,
       to: period.to,
       label: period.label,

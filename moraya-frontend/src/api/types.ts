@@ -389,7 +389,7 @@ export interface AuditItem {
 }
 
 export interface AdminDashboard {
-  period: { from: string; to: string; label: string };
+  period: { key?: string; from: string; to: string; label: string };
   counts: {
     activeEmployees: number;
     activeSites: number;

@@ -28,16 +28,13 @@ export function Letterhead({ company = null }: LetterheadProps) {
                 <div className="doc-company-line">{company.address}</div>
               )}
               {mobiles.length > 0 && (
-                <div className="doc-company-line">Mob: {mobiles.join(' / ')}</div>
+                <div className="doc-company-line">Mobile :- {mobiles.join(' - ')}</div>
               )}
               {company.pan.trim() && (
-                <div className="doc-company-line">PAN: {company.pan}</div>
+                <div className="doc-company-line">PAN No. : {company.pan}</div>
               )}
               {company.gstin?.trim() && (
-                <div className="doc-company-line">GSTIN: {company.gstin}</div>
-              )}
-              {company.email.trim() && (
-                <div className="doc-company-line">{company.email}</div>
+                <div className="doc-company-line">GSTIN : {company.gstin}</div>
               )}
             </>
           )}

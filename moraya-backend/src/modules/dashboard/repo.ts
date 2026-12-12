@@ -157,13 +157,19 @@ export async function countActiveSites(
 
 export async function countPendingVerification(
   db: SupabaseClient,
+  date?: string,
 ): Promise<number> {
-  return fetchCount(
-    db
-      .from('work_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'PENDING_VERIFICATION'),
-  );
+  let query = db
+    .from('work_entries')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'PENDING_VERIFICATION');
+
+  // Custom dashboard: only the work done on the chosen day.
+  if (date) {
+    query = query.eq('work_date', date);
+  }
+
+  return fetchCount(query);
 }
 
 export async function countWorkerWork(
@@ -188,12 +194,19 @@ export async function countWorkerWork(
 export async function getRecentWork(
   db: SupabaseClient,
   limit = 5,
+  date?: string,
 ): Promise<DashboardRow[]> {
+  let query = db
+    .from('work_entries')
+    .select(WORK_SELECT)
+    .neq('status', 'CANCELLED');
+
+  if (date) {
+    query = query.eq('work_date', date);
+  }
+
   return fetchRows(
-    db
-      .from('work_entries')
-      .select(WORK_SELECT)
-      .neq('status', 'CANCELLED')
+    query
       .order('created_at', { ascending: false })
       .limit(limit),
   );
@@ -218,12 +231,19 @@ export async function getRecentWorkerWork(
 export async function getPendingVerificationWork(
   db: SupabaseClient,
   limit = 5,
+  date?: string,
 ): Promise<DashboardRow[]> {
+  let query = db
+    .from('work_entries')
+    .select(WORK_SELECT)
+    .eq('status', 'PENDING_VERIFICATION');
+
+  if (date) {
+    query = query.eq('work_date', date);
+  }
+
   return fetchRows(
-    db
-      .from('work_entries')
-      .select(WORK_SELECT)
-      .eq('status', 'PENDING_VERIFICATION')
+    query
       .order('submitted_at', { ascending: true })
       .limit(limit),
   );
@@ -248,12 +268,19 @@ export async function getWorkerChangesRequested(
 export async function getRecentExpenses(
   db: SupabaseClient,
   limit = 5,
+  date?: string,
 ): Promise<DashboardRow[]> {
+  let query = db
+    .from('expenses')
+    .select(EXPENSE_SELECT)
+    .neq('status', 'CANCELLED');
+
+  if (date) {
+    query = query.eq('expense_date', date);
+  }
+
   return fetchRows(
-    db
-      .from('expenses')
-      .select(EXPENSE_SELECT)
-      .neq('status', 'CANCELLED')
+    query
       .order('created_at', { ascending: false })
       .limit(limit),
   );
@@ -262,12 +289,19 @@ export async function getRecentExpenses(
 export async function getRecentIncome(
   db: SupabaseClient,
   limit = 5,
+  date?: string,
 ): Promise<DashboardRow[]> {
+  let query = db
+    .from('site_income')
+    .select(INCOME_SELECT)
+    .neq('status', 'CANCELLED');
+
+  if (date) {
+    query = query.eq('income_date', date);
+  }
+
   return fetchRows(
-    db
-      .from('site_income')
-      .select(INCOME_SELECT)
-      .neq('status', 'CANCELLED')
+    query
       .order('created_at', { ascending: false })
       .limit(limit),
   );

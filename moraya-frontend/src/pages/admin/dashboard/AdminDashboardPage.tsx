@@ -20,9 +20,10 @@ import {
   SkeletonBlock,
 } from '../../../components/data/States';
 import { StatusBadge } from '../../../components/data/StatusBadge';
+import { DateInput } from '../../../components/ui/fields/DateInput';
 import { SegmentedControl } from '../../../components/ui/fields/SegmentedControl';
 import { useT } from '../../../i18n';
-import { formatMonth } from '../../../lib/format';
+import { formatMonth, todayISO } from '../../../lib/format';
 
 const PERIODS = [
   'today',
@@ -33,12 +34,34 @@ const PERIODS = [
   'all',
 ] as const;
 
-type DashboardPeriod = (typeof PERIODS)[number];
+// 'custom' = one calendar day picked by the admin (kept in the URL as
+// ?period=custom&date=YYYY-MM-DD, so the page can be refreshed or shared).
+const CUSTOM = 'custom';
+
+type DashboardPeriod = (typeof PERIODS)[number] | typeof CUSTOM;
 
 function isDashboardPeriod(
   value: string | null,
 ): value is DashboardPeriod {
-  return PERIODS.some((period) => period === value);
+  return (
+    value === CUSTOM ||
+    PERIODS.some((period) => period === value)
+  );
+}
+
+function isIsoDate(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
 function StatTile({
@@ -296,17 +319,29 @@ export function AdminDashboardPage() {
     ? rawPeriod
     : 'this-month';
 
+  const isCustom = period === CUSTOM;
+
+  const rawDate = searchParams.get('date');
+
+  // The chosen day (custom only). Falls back to today if the link has none.
+  const customDate = isIsoDate(rawDate) ? rawDate : todayISO();
+
   const query = useQuery({
-    queryKey: ['dashboard', 'admin', period],
+    queryKey: [
+      'dashboard',
+      'admin',
+      period,
+      isCustom ? customDate : null,
+    ],
     queryFn: () =>
       api.get<AdminDashboard>(
         '/admin/dashboard',
-        { period },
+        isCustom ? { period, date: customDate } : { period },
       ),
     refetchOnWindowFocus: true,
   });
 
-  const periodOptions = PERIODS.map((value) => ({
+  const periodOptions = [...PERIODS, CUSTOM].map((value) => ({
     value,
     label: t(`period.${value}`),
   }));
@@ -316,6 +351,22 @@ export function AdminDashboardPage() {
 
     const next = new URLSearchParams(searchParams);
     next.set('period', value);
+
+    if (value === CUSTOM) {
+      next.set('date', customDate);
+    } else {
+      next.delete('date');
+    }
+
+    setSearchParams(next, { replace: true });
+  };
+
+  const changeDate = (value: string) => {
+    if (!isIsoDate(value)) return;
+
+    const next = new URLSearchParams(searchParams);
+    next.set('period', CUSTOM);
+    next.set('date', value);
 
     setSearchParams(next, { replace: true });
   };
@@ -385,7 +436,13 @@ export function AdminDashboardPage() {
     <div className="space-y-5">
       <PageHeader
         title={t('dashboard.title')}
-        subtitle={data?.period.label}
+        subtitle={
+          data
+            ? isCustom
+              ? `${t('period.custom')} · ${data.period.label}`
+              : data.period.label
+            : undefined
+        }
         actions={
           <>
             <div className="hidden w-full lg:block">
@@ -406,6 +463,29 @@ export function AdminDashboardPage() {
                 className="app-chips"
               />
             </div>
+
+            {isCustom && (
+              <div className="flex w-full flex-wrap items-center gap-2">
+                <span className="inline-flex min-h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-white">
+                  {t('period.custom')}
+                </span>
+
+                <div className="w-full sm:w-64">
+                  <DateInput
+                    value={customDate}
+                    onChange={changeDate}
+                    max={todayISO()}
+                    required
+                    hint={t('dashboard.pickDate')}
+                    aria-label={t('dashboard.pickDate')}
+                  />
+                </div>
+
+                <p className="text-xs text-muted">
+                  {t('dashboard.customHint')}
+                </p>
+              </div>
+            )}
           </>
         }
       />
@@ -695,7 +775,13 @@ export function AdminDashboardPage() {
           </div>
 
           {!hasAnyContent && (
-            <EmptyState title={t('dashboard.nothing')} />
+            <EmptyState
+              title={t(
+                isCustom
+                  ? 'dashboard.nothingDay'
+                  : 'dashboard.nothing',
+              )}
+            />
           )}
         </>
       )}

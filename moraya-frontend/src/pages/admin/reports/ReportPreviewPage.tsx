@@ -33,6 +33,10 @@ import {
 import { DocumentFrame } from '../../../components/doc/DocumentFrame';
 import { ReportDocument } from '../../../components/doc/ReportDocument';
 import { PrintButton } from '../../../components/doc/PrintButton';
+import {
+  SignatureModeToggle,
+  type SignatureMode,
+} from '../../../components/doc/SignatureModeToggle';
 import { EmailShareDialog } from '../../../components/doc/EmailShareDialog';
 
 import {
@@ -96,6 +100,7 @@ export function ReportPreviewPage() {
   const toast = useToast();
 
   const [emailOpen, setEmailOpen] = useState(false);
+  const [signatureMode, setSignatureMode] = useState<SignatureMode>('digital');
   const validationRedirected = useRef(false);
 
   const params = useMemo(
@@ -165,7 +170,7 @@ export function ReportPreviewPage() {
   async function fetchExport(format: 'pdf' | 'xlsx') {
     const resultFile = await api.download(
       `/reports/${key}/export`,
-      { ...params, format },
+      { ...params, format, signature: signatureMode },
     );
 
     return resultFile;
@@ -265,6 +270,14 @@ export function ReportPreviewPage() {
   return (
     <div className="min-w-0">
       <div className="no-print sticky top-[var(--topbar-offset)] z-20 mb-3 flex flex-col gap-2 border-b border-line bg-page/95 py-3 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="w-full">
+          <SignatureModeToggle
+            value={signatureMode}
+            onChange={setSignatureMode}
+            hasSignature={Boolean(result.signature)}
+          />
+        </div>
+
         <Button
           variant="secondary"
           onClick={() => navigate(builderUrl)}
@@ -314,6 +327,7 @@ export function ReportPreviewPage() {
         <ReportDocument
           result={result}
           company={result.company ?? null}
+          signatureMode={signatureMode}
         />
       </DocumentFrame>
 

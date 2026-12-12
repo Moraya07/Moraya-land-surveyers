@@ -24,6 +24,10 @@ const dashboard = {
   'dashboard.verifiedCount': 'Verified',
   'dashboard.pendingCount': 'Pending',
   'dashboard.nothing': 'Nothing to show for this period.',
+  'dashboard.pickDate': 'Pick a date',
+  'dashboard.customHint':
+    'Custom: showing the dashboard for the chosen day only.',
+  'dashboard.nothingDay': 'Nothing recorded on this date.',
 };
 
 export default dashboard;

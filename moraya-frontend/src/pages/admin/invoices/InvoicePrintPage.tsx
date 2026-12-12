@@ -17,6 +17,10 @@ import { EmailShareDialog } from '../../../components/doc/EmailShareDialog';
 import { DocumentFrame } from '../../../components/doc/DocumentFrame';
 import { InvoiceDocument } from '../../../components/doc/InvoiceDocument';
 import { PrintButton } from '../../../components/doc/PrintButton';
+import {
+  SignatureModeToggle,
+  type SignatureMode,
+} from '../../../components/doc/SignatureModeToggle';
 import { useToast } from '../../../components/ui/Toast';
 
 function hasValue(value: string | null | undefined): boolean {
@@ -32,6 +36,7 @@ export function InvoicePrintPage() {
 
   const [emailOpen, setEmailOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [signatureMode, setSignatureMode] = useState<SignatureMode>('digital');
 
   const printQuery = useQuery({
     queryKey: ['invoices', 'print', id],
@@ -116,7 +121,7 @@ export function InvoicePrintPage() {
     try {
       const result = await api.download(
         `/invoices/${id}/export`,
-        { format: 'pdf' },
+        { format: 'pdf', signature: signatureMode },
       );
       const file = new File([result.blob], result.filename, {
         type: 'application/pdf',
@@ -172,6 +177,11 @@ export function InvoicePrintPage() {
             </Button>
           )}
         </div>
+        <SignatureModeToggle
+          value={signatureMode}
+          onChange={setSignatureMode}
+          hasSignature={Boolean(data.signature)}
+        />
         <p className="rounded border border-line bg-surface px-3 py-2 text-xs text-muted">
           {t('invoicePrint.hint')}
         </p>
@@ -194,7 +204,7 @@ export function InvoicePrintPage() {
       </div>
 
       <DocumentFrame>
-        <InvoiceDocument data={data} />
+        <InvoiceDocument data={data} signatureMode={signatureMode} />
       </DocumentFrame>
 
       <EmailShareDialog
@@ -203,7 +213,10 @@ export function InvoicePrintPage() {
         subject={emailSubject}
         body={emailBody}
         fetchPdf={() =>
-          api.download(`/invoices/${id}/export`, { format: 'pdf' })
+          api.download(`/invoices/${id}/export`, {
+            format: 'pdf',
+            signature: signatureMode,
+          })
         }
       />
     </div>

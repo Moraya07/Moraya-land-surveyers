@@ -24,6 +24,7 @@ dashboardRoutes.get(
       c.var.db,
       c.var.auth,
       query.period,
+      query.date,
     );
 
     return ok(c, data);

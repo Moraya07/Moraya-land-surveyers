@@ -24,6 +24,10 @@ const dashboard = {
   'dashboard.verifiedCount': 'मंजूर',
   'dashboard.pendingCount': 'प्रलंबित',
   'dashboard.nothing': 'या कालावधीसाठी दाखवण्यास काहीही नाही.',
+  'dashboard.pickDate': 'तारीख निवडा',
+  'dashboard.customHint':
+    'निवडलेला कालावधी: फक्त निवडलेल्या दिवसाचा डॅशबोर्ड दाखवत आहे.',
+  'dashboard.nothingDay': 'या तारखेला काहीही नोंदवलेले नाही.',
 };
 
 export default dashboard;

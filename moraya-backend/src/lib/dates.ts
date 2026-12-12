@@ -209,7 +209,7 @@ function addDays(date: string, days: number): string {
   ].join('-');
 }
 
-function formatDateLabel(date: string): string {
+export function formatDateLabel(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
 
   if (

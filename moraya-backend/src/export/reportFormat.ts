@@ -330,113 +330,22 @@ export function companyLines(
 
   if (company.servicesLine.trim()) lines.push(company.servicesLine.trim());
   if (company.address.trim()) lines.push(company.address.trim());
-  if (mobiles.length > 0) lines.push(`Mob: ${mobiles.join(' / ')}`);
-  if (company.pan.trim()) lines.push(`PAN: ${company.pan.trim()}`);
-  if (company.gstin?.trim()) lines.push(`GSTIN: ${company.gstin.trim()}`);
-  if (company.email.trim()) lines.push(company.email.trim());
+  if (mobiles.length > 0) lines.push(`Mobile :- ${mobiles.join(' - ')}`);
+  if (company.pan.trim()) lines.push(`PAN No. : ${company.pan.trim()}`);
+  if (company.gstin?.trim()) lines.push(`GSTIN : ${company.gstin.trim()}`);
 
   return lines;
 }
 
 
 /**
- * Date and time of "generated at" in Indian time, as the bill sheet writes a
- * date: `Date-20-09-2026` uses dd-mm-yyyy. Time is like `3:05 pm`.
+ * Bank details as plain lines, in the order of the reference sheet
+ * (bank name, holder, A/C no. + IFSC, branch, UPI). Empty fields are left out.
+ * Used by the report PDF and the report Excel export.
  */
-export function billStamp(value: string): { date: string; time: string } {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return { date: '', time: '' };
-  }
-
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-      .formatToParts(date)
-      .map((part) => [part.type, part.value]),
-  );
-
-  const time = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(date);
-
-  return { date: `${parts.day}-${parts.month}-${parts.year}`, time };
-}
-
-/** Greedy word wrap by character count (long words stay whole). */
-export function wrapWords(text: string, maxChars: number): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-
-  for (const word of words) {
-    if (line && line.length + 1 + word.length > maxChars) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = line ? `${line} ${word}` : word;
-    }
-  }
-
-  if (line) {
-    lines.push(line);
-  }
-
-  return lines;
-}
-
-export interface BankSheetLine {
-  text: string;
-  /** Second and later lines of a long bank name (indented, as on the sheet). */
-  continuation: boolean;
-}
-
-/**
- * The BANK DETAILS block exactly as the bill sheet writes it (rows 26-31):
- * BANK DETAILS / BANK NAME :- ... (long names continue on a second line) /
- * BANK HOLDER NAME:-... / A/C NO. :- ..., IFSC CODE :- ... / BRANCH :- ...
- * A UPI line is added only when a UPI ID is saved. Empty fields are left out.
- */
-export function bankSheetLines(
-  bank: ReportBank | null | undefined,
-  capacity: number,
-): BankSheetLine[] {
+export function bankDetailLines(bank: ReportBank | null | undefined): string[] {
   if (!bank) {
     return [];
-  }
-
-  const lines: BankSheetLine[] = [{ text: 'BANK DETAILS', continuation: false }];
-
-  if (bank.bankName.trim()) {
-    const wrapped = wrapWords(`BANK NAME :- ${bank.bankName.trim()}`, capacity);
-
-    // Lines after the first are indented by about 15 characters, so they hold less.
-    const first = wrapped[0] ?? '';
-    const rest = wrapWords(
-      wrapped.slice(1).join(' '),
-      Math.max(20, capacity - 15),
-    );
-
-    lines.push({ text: first, continuation: false });
-
-    for (const text of rest) {
-      lines.push({ text, continuation: true });
-    }
-  }
-
-  if (bank.accountHolder.trim()) {
-    lines.push({
-      text: `BANK HOLDER NAME:-${bank.accountHolder.trim()}`,
-      continuation: false,
-    });
   }
 
   const account = [
@@ -446,17 +355,11 @@ export function bankSheetLines(
     .filter(Boolean)
     .join(', ');
 
-  if (account) {
-    lines.push({ text: account, continuation: false });
-  }
-
-  if (bank.branch.trim()) {
-    lines.push({ text: `BRANCH :- ${bank.branch.trim()}`, continuation: false });
-  }
-
-  if (bank.upiId?.trim()) {
-    lines.push({ text: `UPI ID :- ${bank.upiId.trim()}`, continuation: false });
-  }
-
-  return lines;
+  return [
+    bank.bankName.trim() ? `BANK NAME :- ${bank.bankName.trim()}` : '',
+    bank.accountHolder.trim() ? `BANK HOLDER NAME :- ${bank.accountHolder.trim()}` : '',
+    account,
+    bank.branch.trim() ? `BRANCH :- ${bank.branch.trim()}` : '',
+    bank.upiId?.trim() ? `UPI ID :- ${bank.upiId.trim()}` : '',
+  ].filter(Boolean);
 }

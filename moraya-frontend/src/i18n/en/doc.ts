@@ -136,6 +136,12 @@ const doc = {
   'doc.invoice.filters': 'Filters',
   'doc.invoice.summary': 'Summary',
   'doc.invoice.pending': 'Pending',
+
+  'doc.signature.label': 'Signature',
+  'doc.signature.digital': 'Digital signature',
+  'doc.signature.manual': 'No signature (sign by hand)',
+  'doc.signature.manualHint': 'The signature line is left blank. Print it and sign by hand.',
+  'doc.signature.missing': 'No digital signature is saved yet. The line will be blank.',
 };
 
 export default doc;

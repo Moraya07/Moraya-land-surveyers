@@ -1,14 +1,18 @@
 import { zipSync } from 'fflate';
 
-import type { ReportColumn, ReportResult } from '../reports/core';
+import type {
+  ReportColumn,
+  ReportResult,
+} from '../reports/core';
 
 import { imageSize } from './imageSize';
 import { LOGO_HEIGHT, LOGO_WIDTH, logoPngBytes } from './logo';
 import {
-  bankSheetLines,
-  billStamp,
+  bankDetailLines,
   columnLabel,
+  companyLines,
   formatCellText,
+  formatGeneratedAt,
   hasTotalsRow,
   isIsoDate,
   isMoneyKey,
@@ -22,229 +26,70 @@ import {
 } from './reportFormat';
 
 /**
- * Report workbook. ONE layout for every report, taken from the "BILL 1" sheet
- * of INVOICE_MS_25.xlsx (see BILL_SPEC.md) and the same blocks, in the same
- * order, as the on-screen report template (frontend ReportDocument):
- *
- *   row 2-6   letterhead (name Times 22 bold pink, services line, address,
- *             mobile, PAN with thick rule)         <- B2:J2, B4:J4 ... merged
- *   row 11    title box (medium border)            <- B11:J11 merged
- *   row 12..  details box: Period / subject / filters, right side Date-dd-mm-yyyy
- *   table     centred header (medium top/bottom, thin verticals), body,
- *             boxed bold total row with =SUM() formulas
- *   boxes     Summary and Pending (not included in totals)
- *   notes, signature (company name, image), BANK DETAILS, footer (thick navy
- *   rule, bold navy note, bold italic centred "Email Id-").
- *
- * Fonts, colours, border weights, row heights and the page setup (A4, margins
- * 0.7 / 0.75, default column width 9) are the sheet's. The only things that
- * cannot be copied one to one: the number of columns (a report has its own
- * columns, the bill has B:J) and the column widths (the sheet leaves them at
- * the default; a report needs them to fit its data, and the block is never
- * narrower than the bill's B:J).
+ * Report workbook. Same structure as the on-screen report and the PDF:
+ * logo + letterhead, red rule, title and status tag, period line, subject,
+ * filters, bordered table with totals, summary / pending blocks and notes.
+ * Page setup is A4 (landscape above 6 columns), fit to one page wide, with
+ * the table header repeated on every printed page.
  */
 
-type Edge = string | [style: string, rgb: string];
+/* ---- Style ids (index into cellXfs in buildStylesXml) ---- */
+const S = {
+  normal: 0,
+  company: 1,
+  line: 2,
+  rule: 3,
+  title: 4,
+  tag: 5,
+  muted: 6,
+  label: 7,
+  value: 8,
+  head: 9,
+  headRight: 10,
+  headCenter: 11,
+  cell: 12,
+  cellRight: 13,
+  cellCenter: 14,
+  cellMoney: 15,
+  cellNumber: 16,
+  cellDate: 17,
+  total: 18,
+  totalRight: 19,
+  totalMoney: 20,
+  totalNumber: 21,
+  boxTitle: 22,
+  boxLabel: 23,
+  boxValue: 24,
+  boxMoney: 25,
+  note: 26,
+  empty: 27,
+  subjectLabel: 28,
+  subjectValue: 29,
+  mutedRight: 30,
+  emailLine: 31,
+} as const;
 
-interface BorderSpec {
-  left?: Edge;
-  right?: Edge;
-  top?: Edge;
-  bottom?: Edge;
-}
-
-interface StyleSpec {
-  font?: {
-    name?: string;
-    size?: number;
-    bold?: boolean;
-    italic?: boolean;
-    color?: string;
-  };
-  border?: BorderSpec;
-  numFmt?: string;
-  h?: 'left' | 'center' | 'right';
-  v?: 'top' | 'center' | 'bottom';
-  wrap?: boolean;
-  indent?: number;
-}
-
-const TIMES = 'Times New Roman';
-const CALIBRI = 'Calibri';
-const PINK = 'FFFF0066';
-const BLUE = 'FF3366FF';
-const NAVY_TEXT = 'FF002060';
-const NAVY_RULE = 'FF203864';
-
-/** Sheet width of the bill block B:J: 8 columns of 9 and one of 9.43. */
-const BILL_BLOCK_WIDTH = 81.43;
-const MIN_COLUMN_WIDTH = 12;
-const MAX_COLUMN_WIDTH = 46;
-
-const NUMBER_FORMATS: Record<string, number> = {
-  General: 0,
-  '0.00': 2,
-  '#,##0': 3,
-};
-
-/* ---------------------------------------------------------------- styles */
-
-class StyleBook {
-  private readonly fonts: string[] = [];
-  private readonly borders: string[] = [];
-  private readonly customFormats: string[] = [];
-  private readonly xfs: string[] = [];
-  private readonly cache = new Map<string, number>();
-
-  constructor() {
-    // xf 0 is the sheet default: Calibri 11, no border (like the bill sheet).
-    this.style({});
-  }
-
-  style(spec: StyleSpec): number {
-    const key = JSON.stringify(spec);
-    const known = this.cache.get(key);
-
-    if (known !== undefined) {
-      return known;
-    }
-
-    const font = this.indexOf(this.fonts, this.fontXml(spec.font));
-    const border = this.indexOf(this.borders, this.borderXml(spec.border));
-    const numFmtId = this.numFmtId(spec.numFmt ?? 'General');
-
-    const alignment =
-      spec.h || spec.v || spec.wrap || spec.indent
-        ? '<alignment' +
-          (spec.h ? ` horizontal="${spec.h}"` : '') +
-          (spec.v ? ` vertical="${spec.v}"` : '') +
-          (spec.wrap ? ' wrapText="1"' : '') +
-          (spec.indent ? ` indent="${spec.indent}"` : '') +
-          '/>'
-        : '';
-
-    const xf =
-      `<xf numFmtId="${numFmtId}" fontId="${font}" fillId="0" borderId="${border}" xfId="0"` +
-      (numFmtId ? ' applyNumberFormat="1"' : '') +
-      ' applyFont="1"' +
-      (border ? ' applyBorder="1"' : '') +
-      (alignment ? ` applyAlignment="1">${alignment}</xf>` : '/>');
-
-    this.xfs.push(xf);
-    const index = this.xfs.length - 1;
-
-    this.cache.set(key, index);
-
-    return index;
-  }
-
-  private indexOf(list: string[], xml: string): number {
-    const found = list.indexOf(xml);
-
-    if (found >= 0) {
-      return found;
-    }
-
-    list.push(xml);
-
-    return list.length - 1;
-  }
-
-  private fontXml(font: StyleSpec['font']): string {
-    const f = font ?? {};
-
-    return (
-      '<font>' +
-      (f.bold ? '<b/>' : '') +
-      (f.italic ? '<i/>' : '') +
-      `<sz val="${f.size ?? 11}"/>` +
-      (f.color ? `<color rgb="${f.color}"/>` : '') +
-      `<name val="${f.name ?? CALIBRI}"/>` +
-      '</font>'
-    );
-  }
-
-  private borderXml(border: BorderSpec | undefined): string {
-    const b = border ?? {};
-    const side = (name: string, edge: Edge | undefined): string => {
-      if (!edge) {
-        return `<${name}/>`;
-      }
-
-      return typeof edge === 'string'
-        ? `<${name} style="${edge}"><color auto="1"/></${name}>`
-        : `<${name} style="${edge[0]}"><color rgb="${edge[1]}"/></${name}>`;
-    };
-
-    return (
-      '<border>' +
-      side('left', b.left) +
-      side('right', b.right) +
-      side('top', b.top) +
-      side('bottom', b.bottom) +
-      '<diagonal/></border>'
-    );
-  }
-
-  private numFmtId(format: string): number {
-    const builtIn = NUMBER_FORMATS[format];
-
-    if (builtIn !== undefined) {
-      return builtIn;
-    }
-
-    let index = this.customFormats.indexOf(format);
-
-    if (index < 0) {
-      this.customFormats.push(format);
-      index = this.customFormats.length - 1;
-    }
-
-    return 164 + index;
-  }
-
-  xml(): string {
-    const numFmts =
-      this.customFormats.length > 0
-        ? `<numFmts count="${this.customFormats.length}">` +
-          this.customFormats
-            .map(
-              (format, index) =>
-                `<numFmt numFmtId="${164 + index}" formatCode="${xmlEscape(format)}"/>`,
-            )
-            .join('') +
-          '</numFmts>'
-        : '';
-
-    return (
-      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      numFmts +
-      `<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts>` +
-      '<fills count="2"><fill><patternFill patternType="none"/></fill>' +
-      '<fill><patternFill patternType="gray125"/></fill></fills>' +
-      `<borders count="${this.borders.length}">${this.borders.join('')}</borders>` +
-      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      `<cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs>` +
-      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
-      '</styleSheet>'
-    );
-  }
-}
-
-/* ----------------------------------------------------------------- cells */
+type Kind = 'number' | 'money' | 'date';
 
 interface Cell {
+  col: number;
   value: string | number | null;
   style: number;
-  /** Formula without the leading "="; `value` then holds its cached result. */
-  formula?: string;
+  kind?: Kind;
 }
 
-interface RowData {
+interface Row {
+  cells: Cell[];
   height?: number;
-  cells: Map<number, Cell>;
 }
+
+interface Merge {
+  from: string;
+  to: string;
+}
+
+const LOGO_ROW_HEIGHT = 15;
+const LOGO_ROWS = 4;
 
 function xmlEscape(value: string): string {
   return value
@@ -295,71 +140,87 @@ function excelSerial(iso: string): number | null {
   return Math.round(utc / 86_400_000) + 25_569;
 }
 
-class Grid {
-  readonly rows = new Map<number, RowData>();
-  readonly merges: string[] = [];
+function cellFor(
+  column: ReportColumn,
+  col: number,
+  value: CellValue,
+  total: boolean,
+): Cell {
+  const align =
+    column.type === 'money' || column.type === 'number'
+      ? 'right'
+      : column.align;
 
-  row(rowNumber: number): RowData {
-    let row = this.rows.get(rowNumber);
+  if (value === null || value === undefined || value === '') {
+    return {
+      col,
+      value: null,
+      style: total ? S.total : S.cell,
+    };
+  }
 
-    if (!row) {
-      row = { cells: new Map() };
-      this.rows.set(rowNumber, row);
+  if (column.type === 'money' && typeof value === 'number') {
+    return {
+      col,
+      value: value / 100,
+      kind: 'money',
+      style: total ? S.totalMoney : S.cellMoney,
+    };
+  }
+
+  if (column.type === 'number' && typeof value === 'number') {
+    return {
+      col,
+      value,
+      kind: 'number',
+      style: total ? S.totalNumber : S.cellNumber,
+    };
+  }
+
+  if (column.type === 'date' && isIsoDate(value)) {
+    const serial = excelSerial(value);
+
+    if (serial !== null && !total) {
+      return { col, value: serial, kind: 'date', style: S.cellDate };
     }
-
-    return row;
   }
 
-  set(rowNumber: number, col: number, cell: Cell): void {
-    this.row(rowNumber).cells.set(col, cell);
+  const text =
+    column.type === 'status'
+      ? statusLabel(String(value))
+      : String(value);
+
+  if (total) {
+    return {
+      col,
+      value: text,
+      style: align === 'right' ? S.totalRight : S.total,
+    };
   }
 
-  height(rowNumber: number, height: number): void {
-    this.row(rowNumber).height = height;
-  }
-
-  merge(rowNumber: number, from: number, to: number): void {
-    if (to > from) {
-      this.merges.push(
-        `${columnName(from)}${rowNumber}:${columnName(to)}${rowNumber}`,
-      );
-    }
-  }
-
-  xml(): string {
-    return [...this.rows.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([rowNumber, row]) => {
-        const attributes =
-          row.height !== undefined
-            ? ` ht="${row.height}" customHeight="1"`
-            : '';
-        const cells = [...row.cells.entries()]
-          .sort((a, b) => a[0] - b[0])
-          .map(([col, cell]) => cellXml(cell, `${columnName(col)}${rowNumber}`))
-          .join('');
-
-        return `<row r="${rowNumber}"${attributes}>${cells}</row>`;
-      })
-      .join('');
-  }
+  return {
+    col,
+    value: text,
+    style:
+      align === 'right'
+        ? S.cellRight
+        : align === 'center'
+          ? S.cellCenter
+          : S.cell,
+  };
 }
 
-function cellXml(cell: Cell, reference: string): string {
-  if (cell.formula !== undefined) {
-    const cached =
-      typeof cell.value === 'number' && Number.isFinite(cell.value)
-        ? `<v>${cell.value}</v>`
-        : '';
-
-    return `<c r="${reference}" s="${cell.style}"><f>${xmlEscape(cell.formula)}</f>${cached}</c>`;
-  }
+function cellXml(cell: Cell, rowNumber: number): string {
+  const reference = `${columnName(cell.col)}${rowNumber}`;
 
   if (cell.value === null || cell.value === undefined) {
     return `<c r="${reference}" s="${cell.style}"/>`;
   }
 
-  if (typeof cell.value === 'number' && Number.isFinite(cell.value)) {
+  if (
+    typeof cell.value === 'number' &&
+    Number.isFinite(cell.value)
+  ) {
     return `<c r="${reference}" s="${cell.style}"><v>${cell.value}</v></c>`;
   }
 
@@ -370,927 +231,661 @@ function cellXml(cell: Cell, reference: string): string {
   );
 }
 
-/* ---------------------------------------------------------------- layout */
-
-function isNumeric(column: ReportColumn): boolean {
-  return (
-    column.align === 'right' ||
-    column.type === 'money' ||
-    column.type === 'number'
-  );
-}
-
-/**
- * Column plan of the block. The block is at least 4 columns wide (a table of
- * 1-3 columns lets its last column run over the spare ones). Right part of the
- * details box: H:J (3 columns) on the bill.
- */
-function blockLayout(tableColumns: number): {
-  columnCount: number;
-  rightSpan: number;
-  rightStart: number;
-  valueEnd: number;
-} {
-  const columnCount = Math.max(tableColumns, 4);
-  const rightSpan = columnCount >= 6 ? 3 : 2;
-  const last = columnCount; // B = 1 ... so the last block column index
-
-  return {
-    columnCount,
-    rightSpan,
-    rightStart: last - rightSpan + 1,
-    valueEnd: last - rightSpan,
-  };
-}
-
-function columnWidths(
+function estimateWidths(
   result: ReportResult,
-  columnCount: number,
-  valueEnd: number,
+  totalsRow: Record<string, CellValue> | null,
 ): number[] {
-  const widths = result.columns.map((column) => {
-    let maximum = columnLabel(column).length;
+  return result.columns.map((column) => {
+    let maximum = columnLabel(column).length + 2;
 
     const consider = (value: CellValue): void => {
-      if (value === null || value === undefined || value === '') {
-        return;
-      }
+      const text = formatCellText(column, value);
 
-      const text =
-        column.type === 'money' && typeof value === 'number'
-          ? String(value / 100)
-          : column.type === 'date'
-            ? '00-00-0000'
-            : formatCellText(column, value);
-
-      maximum = Math.max(maximum, Math.min(text.length, MAX_COLUMN_WIDTH));
+      // Wrap-friendly: measure the longest line a cell may need.
+      maximum = Math.max(maximum, Math.min(text.length, 48));
     };
 
     for (const row of result.rows) {
       consider(row[column.key] ?? null);
     }
 
-    consider(result.totals[column.key] ?? null);
-
-    return Math.min(
-      MAX_COLUMN_WIDTH,
-      Math.max(MIN_COLUMN_WIDTH, maximum + 3),
-    );
-  });
-
-  while (widths.length < columnCount) {
-    widths.push(14);
-  }
-
-  // The first column also holds the details labels (Period:, Employee code:).
-  widths[0] = Math.max(widths[0] ?? 0, 16);
-
-  // The block is never narrower than the bill's B:J: give the missing width
-  // to the widest text column (the first one when there is none).
-  const total = widths.reduce((sum, width) => sum + width, 0);
-
-  if (total < BILL_BLOCK_WIDTH) {
-    let target = result.columns.findIndex(
-      (column) => column.type === 'text',
-    );
-
-    if (target < 0) {
-      target = 0;
+    if (totalsRow) {
+      consider(totalsRow[column.key] ?? null);
     }
 
-    widths[target] = (widths[target] ?? 0) + (BILL_BLOCK_WIDTH - total);
-  }
-
-  // The values of the details box (Period, Employee, Site ...) must not be
-  // cut: keep their area (C..valueEnd) at least 30 wide.
-  const valueWidth = widths
-    .slice(1, valueEnd)
-    .reduce((sum, width) => sum + width, 0);
-
-  if (valueWidth < 30) {
-    widths[1] = (widths[1] ?? 0) + (30 - valueWidth);
-  }
-
-  return widths.map((width) => Math.round(width * 100) / 100);
-}
-
-/** Row height for a table row: 16.5 (one line, as on the sheet) or 15.75 per wrapped line. */
-function dataRowHeight(
-  columns: ReportColumn[],
-  data: Record<string, string | number | null>,
-  widths: number[],
-): number {
-  let lines = 1;
-
-  columns.forEach((column, index) => {
-    const value = data[column.key];
-
-    if (
-      typeof value !== 'string' ||
-      column.type === 'date' ||
-      column.type === 'money' ||
-      column.type === 'number'
-    ) {
-      return;
+    if (column.type === 'money') {
+      maximum = Math.max(maximum, 14);
     }
 
-    const text = column.type === 'status' ? statusLabel(value) : value;
+    if (column.type === 'date') {
+      maximum = Math.max(maximum, 13);
+    }
 
-    // Calibri 12 holds about 0.9 characters per width unit.
-    lines = Math.max(
-      lines,
-      linesFor(text, Math.floor((widths[index] ?? MIN_COLUMN_WIDTH) * 0.9)),
-    );
+    return Math.min(52, Math.max(11, maximum + 3));
   });
-
-  return lines === 1 ? 16.5 : lines * 15.75 + 0.75;
 }
 
-function linesFor(text: string, width: number): number {
-  return Math.max(1, Math.ceil(text.length / Math.max(8, width)));
-}
-
-interface ImageRef {
-  /** Part name inside the zip, e.g. xl/media/signature.png. */
-  path: string;
-  extension: 'png' | 'jpeg';
+interface SignaturePlacement {
+  /** Zero-based column and row of the cell the picture is anchored to. */
+  col: number;
+  row: number;
+  widthPx: number;
+  heightPx: number;
+  type: 'png' | 'jpeg';
   bytes: Uint8Array;
-  /** drawing xml anchor */
-  anchor: string;
-  name: string;
 }
 
-interface BuiltSheet {
+interface Sheet {
   xml: string;
   headerRow: number;
   lastRow: number;
-  lastCol: number;
-  images: ImageRef[];
+  columnCount: number;
+  signature: SignaturePlacement | null;
 }
 
-const EMU = 9525;
+const SIGNATURE_ROWS = 4;
+const SIGNATURE_ROW_HEIGHT = 15;
 
-function oneCellAnchor(
-  id: number,
-  name: string,
-  rId: string,
-  col: number,
-  colOff: number,
-  row: number,
-  rowOff: number,
-  widthPx: number,
-  heightPx: number,
-): string {
-  const cx = Math.round(widthPx * EMU);
-  const cy = Math.round(heightPx * EMU);
-
-  return (
-    '<xdr:oneCellAnchor>' +
-    `<xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${colOff}</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>${rowOff}</xdr:rowOff></xdr:from>` +
-    `<xdr:ext cx="${cx}" cy="${cy}"/>` +
-    '<xdr:pic>' +
-    `<xdr:nvPicPr><xdr:cNvPr id="${id}" name="${xmlEscape(name)}"/>` +
-    '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
-    `<xdr:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
-    `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
-    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>' +
-    '</xdr:pic><xdr:clientData/></xdr:oneCellAnchor>'
-  );
-}
-
-function buildSheet(
-  result: ReportResult,
-  book: StyleBook,
-): BuiltSheet {
-  const grid = new Grid();
+function buildSheet(result: ReportResult): Sheet {
   const columns = result.columns;
-  const { columnCount, rightStart, valueEnd } = blockLayout(columns.length);
-  const widths = columnWidths(result, columnCount, valueEnd);
+  const columnCount = Math.max(columns.length, 4);
+  const rows = new Map<number, Row>();
+  const merges: Merge[] = [];
+  let current = 1;
 
-  // Column A is the empty margin (as on the bill); the block is B..lastCol.
-  const FIRST = 1;
-  const LAST = columnCount;
-  const blockWidth = widths.reduce((sum, width) => sum + width, 0);
-  const images: ImageRef[] = [];
-
-  const company = result.company;
-  const companyName = (company?.name.trim() || 'MORAYA LAND SURVEYORS').toUpperCase();
-
-  /** Style for one cell of a merged / bordered range. */
-  const put = (
-    row: number,
-    col: number,
-    value: string | number | null,
-    spec: StyleSpec,
-    formula?: string,
-  ): void => {
-    grid.set(row, col, {
-      value,
-      style: book.style(spec),
-      ...(formula !== undefined ? { formula } : {}),
-    });
+  const put = (rowNumber: number, row: Row): void => {
+    rows.set(rowNumber, row);
   };
 
-  const box = (
-    col: number,
+  const mergeAcross = (
+    rowNumber: number,
     from: number,
     to: number,
-    top: boolean,
-    bottom: boolean,
-    edge: Edge = 'medium',
-  ): BorderSpec => ({
-    ...(col === from ? { left: edge } : {}),
-    ...(col === to ? { right: edge } : {}),
-    ...(top ? { top: edge } : {}),
-    ...(bottom ? { bottom: edge } : {}),
-  });
-
-  let row = 1;
-
-  /* ---- Letterhead (bill rows 2-6) ---- */
-  row = 2;
-
-  const nameFont = { name: TIMES, size: 22, bold: true, color: PINK };
-
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(
-      row,
-      col,
-      col === FIRST ? `     ${companyName} ` : null,
-      { font: nameFont, h: 'center', v: 'center' },
-    );
-  }
-
-  grid.merge(row, FIRST, LAST);
-  grid.height(row, 39);
-
-  row = 3;
-
-  // B3 is not merged on the sheet: the text runs on over the empty cells,
-  // which carry the same vertical centring.
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(row, col, col === FIRST ? company?.servicesLine.trim() || null : null, {
-      font:
-        col === FIRST
-          ? { name: TIMES, size: 12, bold: true, color: 'FF000000' }
-          : { name: CALIBRI, size: 11 },
-      v: 'center',
-    });
-  }
-
-  grid.height(row, 15.75);
-
-  const addressFont = { name: TIMES, size: 12, color: BLUE };
-
-  row = 4;
-
-  const address = company?.address.trim() ?? '';
-
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(row, col, col === FIRST ? address || null : null, {
-      font: addressFont,
-      h: 'center',
-      v: 'center',
-      wrap: true,
-    });
-  }
-
-  grid.merge(row, FIRST, LAST);
-  grid.height(row, Math.max(31.5, linesFor(address, blockWidth * 0.95) * 15.75));
-
-  row = 5;
-
-  const mobiles = (company?.mobiles ?? []).filter((mobile) => mobile.trim());
-
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(
-      row,
-      col,
-      col === FIRST && mobiles.length > 0
-        ? `Mobile :- ${mobiles.join(' - ')}`
-        : null,
-      { font: addressFont, h: 'center', v: 'center' },
-    );
-  }
-
-  grid.merge(row, FIRST, LAST);
-  grid.height(row, 15.75);
-
-  row = 6;
-
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(
-      row,
-      col,
-      col === FIRST && company?.pan.trim()
-        ? `PAN No. : ${company.pan.trim()}`
-        : null,
-      {
-        font: addressFont,
-        h: 'center',
-        v: 'center',
-        border: { bottom: 'thick' },
-      },
-    );
-  }
-
-  grid.merge(row, FIRST, LAST);
-  grid.height(row, 17.25);
-
-  // Rows 7-10 are empty on the sheet (15.75 high).
-  for (row = 7; row <= 10; row += 1) {
-    grid.height(row, 15.75);
-  }
-
-  /* ---- Title box (bill row 11) ---- */
-  row = 11;
-
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(row, col, col === FIRST ? reportTitle(result).toUpperCase() : null, {
-      font: { name: TIMES, size: 14, bold: true },
-      h: 'center',
-      border: box(col, FIRST, LAST, true, true),
-    });
-  }
-
-  grid.merge(row, FIRST, LAST);
-  grid.height(row, 19.5);
-  row = 12;
-
-  /* ---- Details box (bill rows 12-13) ---- */
-  const stamp = billStamp(result.generatedAt);
-
-  const detailLines: Array<[string, string]> = [
-    ['Period', result.period.label],
-    ...subjectEntries(result),
-    ...visibleFilters(result),
-  ];
-
-  const rightLines = [
-    {
-      text: stamp.date ? `Date-${stamp.date}` : '',
-      font: { name: TIMES, size: 12, bold: true },
-    },
-    { text: stamp.time, font: { name: TIMES, size: 11, bold: true } },
-    {
-      text: result.official ? 'OFFICIAL' : 'NOT OFFICIAL',
-      font: { name: TIMES, size: 11, bold: true },
-    },
-  ];
-
-  const detailRows = Math.max(detailLines.length, rightLines.length);
-
-  for (let index = 0; index < detailRows; index += 1) {
-    const first = index === 0;
-    const lastRow = index === detailRows - 1;
-    const line = detailLines[index];
-    const right = rightLines[index];
-
-    put(row, FIRST, line ? `${line[0]}:` : null, {
-      font: { name: CALIBRI, size: 12, bold: true },
-      border: box(FIRST, FIRST, LAST, first, lastRow),
-    });
-
-    for (let col = FIRST + 1; col <= valueEnd; col += 1) {
-      put(row, col, col === FIRST + 1 && line ? line[1] : null, {
-        font: { name: CALIBRI, size: 12, bold: true },
-        border: box(col, FIRST, LAST, first, lastRow),
-      });
-    }
-
-    grid.merge(row, FIRST + 1, valueEnd);
-
-    for (let col = rightStart; col <= LAST; col += 1) {
-      put(row, col, col === rightStart && right ? right.text || null : null, {
-        font: right?.font ?? { name: TIMES, size: 11, bold: true },
-        h: 'center',
-        border: box(col, FIRST, LAST, first, lastRow),
-      });
-    }
-
-    grid.merge(row, rightStart, LAST);
-    grid.height(row, lastRow ? 16.5 : 15.75);
-    row += 1;
-  }
-
-  /* ---- Table (bill rows 14-16) ---- */
-  const headerRow = row;
-  const headerFont = { name: CALIBRI, size: 12 };
-
-  // A table with fewer columns than the block: its last column runs over the
-  // spare ones (merged), so the frame always reaches the right edge.
-  const putTable = (
-    rowNumber: number,
-    col: number,
-    value: string | number | null,
-    spec: StyleSpec,
-    formula?: string,
   ): void => {
-    const index = col - FIRST;
-
-    if (index !== columns.length - 1 || col === LAST) {
-      put(rowNumber, col, value, spec, formula);
-
-      return;
-    }
-
-    const edges = spec.border ?? {};
-
-    put(rowNumber, col, value, { ...spec, border: { ...edges, right: undefined } }, formula);
-
-    for (let extra = col + 1; extra <= LAST; extra += 1) {
-      put(rowNumber, extra, null, {
-        ...spec,
-        border: {
-          top: edges.top,
-          bottom: edges.bottom,
-          ...(extra === LAST ? { right: edges.right } : {}),
-        },
+    if (to > from) {
+      merges.push({
+        from: `${columnName(from)}${rowNumber}`,
+        to: `${columnName(to)}${rowNumber}`,
       });
     }
-
-    grid.merge(rowNumber, col, LAST);
   };
 
-  columns.forEach((column, index) => {
-    const col = FIRST + index;
-    const label = columnLabel(column);
+  // Letterhead. Logo sits in A1:A4; text starts in column B so the
+  // picture never covers a table column.
+  const last = columnCount - 1;
+  const lines = companyLines(result.company);
+  const name = (
+    result.company?.name.trim() || 'MORAYA LAND SURVEYORS'
+  ).toUpperCase();
 
-    putTable(headerRow, col, label, {
-      font: headerFont,
-      h: 'center',
-      v: 'center',
-      wrap: true,
-      border: {
-        top: 'medium',
-        bottom: 'medium',
-        left: index === 0 ? 'medium' : 'thin',
-        right: index === columns.length - 1 ? 'medium' : 'thin',
-      },
-    });
-  });
+  const letterheadRows = Math.max(LOGO_ROWS, lines.length + 1);
 
-  grid.height(
-    headerRow,
-    Math.max(
-      16.5,
-      Math.max(
-        ...columns.map((column, index) =>
-          linesFor(columnLabel(column), (widths[index] ?? 12) * 0.9),
-        ),
-      ) * 15.75 + 0.75,
-    ),
-  );
-  row += 1;
+  for (let index = 0; index < letterheadRows; index += 1) {
+    const rowNumber = current + index;
+    const cells: Cell[] = [];
 
-  const totalsAvailable = hasTotalsRow(result);
-  const firstData = row;
-
-  const verticals = (index: number): BorderSpec => ({
-    left: index === 0 ? 'medium' : 'thin',
-    right: index === columns.length - 1 ? 'medium' : 'thin',
-  });
-
-  if (result.rows.length === 0) {
-    for (let col = FIRST; col <= LAST; col += 1) {
-      put(row, col, col === FIRST ? 'No records for this period.' : null, {
-        font: headerFont,
-        h: 'center',
-        v: 'center',
-        border: {
-          ...(col === FIRST ? { left: 'medium' } : {}),
-          ...(col === LAST ? { right: 'medium' } : {}),
-          bottom: 'medium',
-        },
-      });
+    if (index === 0) {
+      cells.push({ col: 1, value: name, style: S.company });
+    } else if (lines[index - 1] !== undefined) {
+      cells.push({ col: 1, value: lines[index - 1] ?? '', style: S.line });
     }
 
-    grid.merge(row, FIRST, LAST);
-    grid.height(row, 30);
-    row += 1;
-  }
-
-  result.rows.forEach((data, rowIndex) => {
-    const lastData = rowIndex === result.rows.length - 1;
-
-    columns.forEach((column, index) => {
-      const value = data[column.key] ?? null;
-      const edges: BorderSpec = {
-        ...verticals(index),
-        bottom: lastData ? 'medium' : 'thin',
-      };
-
-      writeValue(
-        putTable,
-        row,
-        FIRST + index,
-        column,
-        value,
-        edges,
-        false,
-      );
+    put(rowNumber, {
+      cells,
+      height: index === 0 ? 24 : LOGO_ROW_HEIGHT,
     });
 
-    // Explicit height (wrapped text counted): the same in Excel and in
-    // LibreOffice, so the pictures below stay where the sheet puts them.
-    grid.height(row, dataRowHeight(columns, data, widths));
-    row += 1;
+    if (cells.length > 0) {
+      mergeAcross(rowNumber, 1, last);
+    }
+  }
+
+  current += letterheadRows;
+
+  // Red rule
+  const ruleCells: Cell[] = [];
+
+  for (let col = 0; col <= last; col += 1) {
+    ruleCells.push({ col, value: null, style: S.rule });
+  }
+
+  put(current, { cells: ruleCells, height: 4 });
+  current += 1;
+
+  put(current, { cells: [], height: 8 });
+  current += 1;
+
+  // Title + status tag
+  const tagText = result.official ? 'OFFICIAL' : 'NOT OFFICIAL';
+  const tagCol = Math.max(last, 1);
+
+  put(current, {
+    cells: [
+      { col: 0, value: reportTitle(result), style: S.title },
+      { col: tagCol, value: tagText, style: S.tag },
+    ],
+    height: 24,
   });
 
-  const lastData = row - 1;
-
-  if (totalsAvailable) {
-    columns.forEach((column, index) => {
-      const col = FIRST + index;
-      const total = result.totals[column.key];
-      const edges: BorderSpec = {
-        ...verticals(index),
-        top: 'medium',
-        bottom: 'medium',
-      };
-
-      if (total === undefined) {
-        putTable(row, col, index === 0 ? 'Total' : null, {
-          font: { name: CALIBRI, size: 12, bold: true },
-          h: isNumeric(column) ? 'right' : 'left',
-          v: 'center',
-          border: edges,
-          ...(isNumeric(column) ? { indent: 1 } : {}),
-        });
-
-        return;
-      }
-
-      // Total = SUM of the rows, as a formula, whenever the figure the report
-      // gives is exactly that sum. Other totals (for example a count of
-      // distinct months) are written as the report's own number.
-      const rowValues = result.rows.map((item) => item[column.key]);
-      const summable =
-        (column.type === 'money' || column.type === 'number') &&
-        rowValues.length > 0 &&
-        rowValues.every((value) => typeof value === 'number') &&
-        (rowValues as number[]).reduce((sum, value) => sum + value, 0) ===
-          total;
-
-      const formula = summable
-        ? `SUM(${columnName(col)}${firstData}:${columnName(col)}${lastData})`
-        : undefined;
-
-      writeValue(putTable, row, col, column, total, edges, true, formula);
-    });
-
-    grid.height(row, 18);
-    row += 1;
+  if (tagCol - 1 > 0) {
+    mergeAcross(current, 0, tagCol - 1);
   }
 
-  /* ---- Summary and pending boxes ---- */
+  current += 1;
+
+  // Period + generated
+  const generatedStart = Math.max(1, last - 2);
+
+  put(current, {
+    cells: [
+      { col: 0, value: result.period.label, style: S.muted },
+      {
+        col: generatedStart,
+        value: `Generated ${formatGeneratedAt(result.generatedAt)}`,
+        style: S.mutedRight,
+      },
+    ],
+  });
+
+  mergeAcross(current, 0, generatedStart - 1);
+  mergeAcross(current, generatedStart, last);
+  current += 1;
+
+  // Subject
+  const subject = subjectEntries(result);
+
+  if (subject.length > 0) {
+    put(current, { cells: [], height: 6 });
+    current += 1;
+
+    const perRow = Math.max(1, Math.min(3, columnCount));
+
+    for (let start = 0; start < subject.length; start += perRow) {
+      const slice = subject.slice(start, start + perRow);
+      const labelCells: Cell[] = [];
+      const valueCells: Cell[] = [];
+
+      slice.forEach(([label, value], index) => {
+        const col = index * Math.max(1, Math.floor(columnCount / perRow));
+
+        labelCells.push({ col, value: label, style: S.subjectLabel });
+        valueCells.push({ col, value, style: S.subjectValue });
+      });
+
+      put(current, { cells: labelCells });
+      current += 1;
+      put(current, { cells: valueCells });
+      current += 1;
+    }
+  }
+
+  // Filters
+  const filters = visibleFilters(result);
+
+  if (filters.length > 0) {
+    put(current, { cells: [], height: 6 });
+    current += 1;
+
+    put(current, {
+      cells: [
+        {
+          col: 0,
+          value: `Filters: ${filters
+            .map(([key, value]) => `${key}: ${value}`)
+            .join('  |  ')}`,
+          style: S.muted,
+        },
+      ],
+    });
+    mergeAcross(current, 0, last);
+    current += 1;
+  }
+
+  put(current, { cells: [], height: 8 });
+  current += 1;
+
+  // Table header
+  const headerRow = current;
+
+  put(current, {
+    cells: columns.map((column, col) => ({
+      col,
+      value: columnLabel(column),
+      style:
+        column.type === 'money' || column.type === 'number'
+          ? S.headRight
+          : column.align === 'right'
+            ? S.headRight
+            : column.align === 'center'
+              ? S.headCenter
+              : S.head,
+    })),
+    height: 22,
+  });
+  current += 1;
+
+  if (result.rows.length === 0) {
+    put(current, {
+      cells: [
+        {
+          col: 0,
+          value: 'No records for this period.',
+          style: S.empty,
+        },
+      ],
+      height: 30,
+    });
+    mergeAcross(current, 0, Math.max(columns.length - 1, 1));
+    current += 1;
+  }
+
+  for (const row of result.rows) {
+    put(current, {
+      cells: columns.map((column, col) =>
+        cellFor(column, col, row[column.key] ?? null, false),
+      ),
+    });
+    current += 1;
+  }
+
+  let totalsRow: Record<string, CellValue> | null = null;
+
+  if (hasTotalsRow(result)) {
+    const values: Record<string, CellValue> = {};
+
+    columns.forEach((column, index) => {
+      const value = result.totals[column.key];
+
+      values[column.key] =
+        value !== undefined ? value : index === 0 ? 'Total' : null;
+    });
+
+    totalsRow = values;
+
+    put(current, {
+      cells: columns.map((column, col) =>
+        cellFor(column, col, values[column.key] ?? null, true),
+      ),
+      height: 20,
+    });
+    current += 1;
+  }
+
+  // Summary and pending
   const block = (
     heading: string,
     entries: Array<[string, number]>,
-    edge: string,
   ): void => {
-    row += 1;
+    put(current, { cells: [], height: 10 });
+    current += 1;
 
-    const labelEnd = Math.max(FIRST, LAST - 1);
-    const total = entries.length + 1;
+    const labelSpan = Math.max(1, Math.min(2, columnCount - 1));
 
-    for (let col = FIRST; col <= LAST; col += 1) {
-      put(row, col, col === FIRST ? heading : null, {
-        font: { name: CALIBRI, size: 12, bold: true },
-        v: 'center',
-        border: box(col, FIRST, LAST, true, false, edge),
-      });
-    }
+    put(current, {
+      cells: [{ col: 0, value: heading, style: S.boxTitle }],
+      height: 20,
+    });
+    mergeAcross(current, 0, labelSpan);
+    current += 1;
 
-    grid.merge(row, FIRST, LAST);
-    grid.height(row, 18);
-    row += 1;
-
-    entries.forEach(([key, value], index) => {
-      const lastLine = index + 2 === total;
+    for (const [key, value] of entries) {
       const money = isMoneyKey(key);
 
-      for (let col = FIRST; col <= LAST; col += 1) {
-        const border = box(col, FIRST, LAST, false, lastLine, edge);
-
-        if (col === LAST) {
-          put(
-            row,
-            col,
-            money ? value / 100 : value,
-            {
-              font: { name: CALIBRI, size: 12, bold: true },
-              h: 'right',
-              v: 'center',
-              indent: 1,
-              border,
-              numFmt: money
-                ? value % 100 === 0
-                  ? 'General'
-                  : '0.00'
-                : '#,##0',
-            },
-          );
-        } else {
-          put(row, col, col === FIRST ? summaryLabel(key) : null, {
-            font: { name: CALIBRI, size: 12 },
-            v: 'center',
-            border,
-          });
-        }
-      }
-
-      grid.merge(row, FIRST, labelEnd);
-      row += 1;
-    });
+      put(current, {
+        cells: [
+          { col: 0, value: summaryLabel(key), style: S.boxLabel },
+          {
+            col: labelSpan + 1,
+            value: money ? value / 100 : value,
+            kind: money ? 'money' : 'number',
+            style: money ? S.boxMoney : S.boxValue,
+          },
+        ],
+      });
+      mergeAcross(current, 0, labelSpan);
+      current += 1;
+    }
   };
 
   const summary = summaryEntries(result);
 
   if (summary.length > 0) {
-    block('Summary', summary, 'medium');
+    block('Summary', summary);
   }
 
   if (result.pending && Object.keys(result.pending).length > 0) {
     block(
       'Pending (not included in totals)',
       Object.entries(result.pending),
-      'dashed',
     );
   }
 
-  /* ---- Notes ---- */
   if (result.notes.length > 0) {
-    row += 1;
+    put(current, { cells: [], height: 10 });
+    current += 1;
 
     for (const note of result.notes) {
-      const text = `- ${note}`;
-
-      for (let col = FIRST; col <= LAST; col += 1) {
-        put(row, col, col === FIRST ? text : null, {
-          font: { name: CALIBRI, size: 11 },
-          v: 'top',
-          wrap: true,
-        });
-      }
-
-      grid.merge(row, FIRST, LAST);
-      grid.height(row, Math.max(15, linesFor(text, blockWidth * 1.05) * 15));
-      row += 1;
-    }
-  }
-
-  /* ---- Signature (bill rows 21-25): company name, image below ---- */
-  row += 2;
-
-  const signatureCol = Math.max(FIRST, LAST - 2);
-  const signatureLabelRow = row;
-
-  put(row, signatureCol, companyName, { font: { name: CALIBRI, size: 11 } });
-  row += 1;
-
-  const signature = result.signatureImage;
-  const signatureSize = signature ? imageSize(signature.bytes) : null;
-
-  if (signature && signatureSize) {
-    // The bill's picture is 190 x 61 px: fit inside that, never enlarge.
-    const scale = Math.min(
-      1,
-      190 / signatureSize.width,
-      61 / signatureSize.height,
-    );
-    const extension = signatureSize.type;
-
-    images.push({
-      path: `xl/media/signature.${extension === 'jpeg' ? 'jpeg' : 'png'}`,
-      extension,
-      bytes: signature.bytes,
-      name: 'Signature',
-      anchor: oneCellAnchor(
-        3,
-        'Signature',
-        'rId2',
-        signatureCol,
-        9525,
-        // zero-based row index of the row below the label
-        signatureLabelRow,
-        38100,
-        signatureSize.width * scale,
-        signatureSize.height * scale,
-      ),
-    });
-  }
-
-  // Four empty rows keep room for the picture (rows 22-25 on the sheet).
-  row += 4;
-
-  /* ---- Bank details (bill rows 26-31) ---- */
-  const bankLines = bankSheetLines(
-    result.bank,
-    Math.floor(blockWidth * 0.75),
-  );
-
-  for (const line of bankLines) {
-    if (line.continuation) {
-      put(row, FIRST + 1, `               ${line.text}`, {
-        font: { name: CALIBRI, size: 11 },
+      put(current, {
+        cells: [{ col: 0, value: `- ${note}`, style: S.note }],
+        height: Math.max(
+          15,
+          Math.ceil(note.length / (columnCount * 14)) * 14 + 2,
+        ),
       });
-    } else {
-      put(row, FIRST, line.text, {
-        font: { name: TIMES, size: 11 },
-        v: 'center',
-      });
+      mergeAcross(current, 0, last);
+      current += 1;
     }
-
-    row += 1;
   }
 
-  /* ---- Footer (bill rows 36-38): thick rule, note, e-mail ---- */
-  row += 4;
+  // ---- Signature, bank details, note and e-mail (as on the invoice) ----
+  const signCol = Math.max(last - 1, 1);
+  const companyName = (
+    result.company?.name.trim() || 'MORAYA LAND SURVEYORS'
+  ).toUpperCase();
+  let signature: SignaturePlacement | null = null;
 
-  for (let col = FIRST; col <= LAST; col += 1) {
-    put(row, col, null, { border: { bottom: ['thick', NAVY_RULE] } });
-  }
+  put(current, { cells: [], height: 12 });
+  current += 1;
 
-  row += 1;
-
-  const note = result.contactNote?.trim();
-
-  if (note) {
-    put(row, FIRST, note, {
-      font: { name: TIMES, size: 11, bold: true, color: NAVY_TEXT },
-      v: 'center',
-    });
-    row += 1;
-  }
-
-  const email = company?.email.trim();
-
-  if (email) {
-    // The sheet merges B38:I38 (one column short of the table width).
-    const emailEnd = Math.max(FIRST, LAST - 1);
-
-    for (let col = FIRST; col <= emailEnd; col += 1) {
-      put(
-        row,
-        col,
-        col === FIRST ? `          Email Id-     ${email}` : null,
-        {
-          font: {
-            name: TIMES,
-            size: 11,
-            bold: true,
-            italic: true,
-            color: NAVY_TEXT,
-          },
-          h: 'center',
-          v: 'center',
-        },
-      );
-    }
-
-    grid.merge(row, FIRST, emailEnd);
-    row += 1;
-  }
-
-  const lastRow = row - 1;
-
-  /* ---- Logo (image 1 of the sheet: B2, left of the name) ---- */
-  const logoHeightPx = 480060 / EMU;
-  const logoWidthPx = (logoHeightPx * LOGO_WIDTH) / LOGO_HEIGHT;
-
-  images.unshift({
-    path: 'xl/media/logo.png',
-    extension: 'png',
-    bytes: logoPngBytes(),
-    name: 'Moraya logo',
-    anchor: oneCellAnchor(
-      2,
-      'Moraya logo',
-      'rId1',
-      FIRST,
-      17195,
-      1,
-      8429,
-      logoWidthPx,
-      logoHeightPx,
-    ),
+  put(current, {
+    cells: [{ col: signCol, value: companyName, style: S.value }],
   });
+  mergeAcross(current, signCol, last);
+  current += 1;
 
-  /* ---- Sheet xml ---- */
+  const picture = result.signatureImage;
+  const size = picture ? imageSize(picture.bytes) : null;
+
+  if (picture && size) {
+    const maxWidth = 170;
+    const maxHeight = SIGNATURE_ROWS * SIGNATURE_ROW_HEIGHT * (96 / 72) - 6;
+    const scale = Math.min(maxWidth / size.width, maxHeight / size.height, 1);
+
+    signature = {
+      col: signCol,
+      row: current - 1,
+      widthPx: Math.round(size.width * scale),
+      heightPx: Math.round(size.height * scale),
+      type: size.type,
+      bytes: picture.bytes,
+    };
+  }
+
+  for (let index = 0; index < SIGNATURE_ROWS; index += 1) {
+    put(current, { cells: [], height: SIGNATURE_ROW_HEIGHT });
+    current += 1;
+  }
+
+  const bankLines = bankDetailLines(result.bank);
+
+  if (bankLines.length > 0) {
+    put(current, { cells: [], height: 8 });
+    current += 1;
+
+    put(current, {
+      cells: [{ col: 0, value: 'BANK DETAILS', style: S.boxTitle }],
+    });
+    mergeAcross(current, 0, last);
+    current += 1;
+
+    for (const line of bankLines) {
+      put(current, { cells: [{ col: 0, value: line, style: S.line }] });
+      mergeAcross(current, 0, last);
+      current += 1;
+    }
+  }
+
+  const noteText = result.contactNote?.trim() ?? '';
+  const emailText = result.company?.email.trim() ?? '';
+
+  if (noteText || emailText) {
+    put(current, { cells: [], height: 8 });
+    current += 1;
+  }
+
+  if (noteText) {
+    put(current, { cells: [{ col: 0, value: noteText, style: S.muted }] });
+    mergeAcross(current, 0, last);
+    current += 1;
+  }
+
+  if (emailText) {
+    put(current, {
+      cells: [{ col: 0, value: `Email Id-     ${emailText}`, style: S.emailLine }],
+    });
+    mergeAcross(current, 0, last);
+    current += 1;
+  }
+
+  const lastRow = current - 1;
+  const widths = estimateWidths(result, totalsRow);
+
+  while (widths.length < columnCount) {
+    widths.push(14);
+  }
+
+  // The first column must be wide enough for the logo (about 9 chars).
+  widths[0] = Math.max(widths[0] ?? 0, 14);
+
   const colsXml = widths
     .map(
       (width, index) =>
-        `<col min="${FIRST + index + 1}" max="${FIRST + index + 1}" width="${width}" customWidth="1"/>`,
+        `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`,
     )
     .join('');
 
+  const rowsXml = [...rows.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([rowNumber, row]) => {
+      const attributes = row.height
+        ? ` ht="${row.height}" customHeight="1"`
+        : '';
+      const cells = [...row.cells]
+        .sort((a, b) => a.col - b.col)
+        .map((cell) => cellXml(cell, rowNumber))
+        .join('');
+
+      return `<row r="${rowNumber}"${attributes}>${cells}</row>`;
+    })
+    .join('');
+
   const mergeXml =
-    grid.merges.length > 0
-      ? `<mergeCells count="${grid.merges.length}">${grid.merges
-          .map((merge) => `<mergeCell ref="${merge}"/>`)
+    merges.length > 0
+      ? `<mergeCells count="${merges.length}">${merges
+          .map((merge) => `<mergeCell ref="${merge.from}:${merge.to}"/>`)
           .join('')}</mergeCells>`
       : '';
 
   const landscape = columns.length > 6;
+  const dimension = `A1:${columnName(columnCount - 1)}${Math.max(lastRow, 1)}`;
 
   const xml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-    `<dimension ref="A1:${columnName(LAST)}${Math.max(lastRow, 1)}"/>` +
-    '<sheetViews><sheetView workbookViewId="0"/></sheetViews>' +
-    '<sheetFormatPr defaultColWidth="9" defaultRowHeight="15"/>' +
+    `<dimension ref="${dimension}"/>` +
+    '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="15"/>' +
     `<cols>${colsXml}</cols>` +
-    `<sheetData>${grid.xml()}</sheetData>` +
+    `<sheetData>${rowsXml}</sheetData>` +
     mergeXml +
-    '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>' +
+    '<printOptions horizontalCentered="1"/>' +
+    '<pageMargins left="0.55" right="0.55" top="0.55" bottom="0.75" header="0.3" footer="0.3"/>' +
     `<pageSetup paperSize="9" orientation="${landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>` +
-    `<headerFooter><oddFooter>${xmlEscape('&R&8Page &P of &N')}</oddFooter></headerFooter>` +
+    '<headerFooter>' +
+    `<oddFooter>${xmlEscape(
+      `&L&8Generated ${formatGeneratedAt(result.generatedAt)}&R&8Page &P of &N`,
+    )}</oddFooter>` +
+    '</headerFooter>' +
     '<drawing r:id="rId1"/>' +
     '</worksheet>';
 
-  return { xml, headerRow, lastRow, lastCol: LAST, images };
+  return { xml, headerRow, lastRow, columnCount, signature };
 }
 
-/**
- * Writes one table value (body or total). Money is a number in rupees (the
- * bill's "General" format: 35000, or 0.00 when there are paise), counts use
- * #,##0, dates are real dates shown dd-mm-yyyy like the on-screen report.
- */
-function writeValue(
-  put: (
-    row: number,
-    col: number,
-    value: string | number | null,
-    spec: StyleSpec,
-    formula?: string,
-  ) => void,
-  row: number,
-  col: number,
-  column: ReportColumn,
-  value: CellValue,
-  border: BorderSpec,
-  total: boolean,
-  formula?: string,
-): void {
-  const font = { name: CALIBRI, size: 12, ...(total ? { bold: true } : {}) };
-  const align = isNumeric(column) ? 'right' : column.align;
+function buildStylesXml(): string {
+  const indian =
+    '[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
 
-  const base: StyleSpec = {
-    font,
-    v: 'center',
-    border,
-    h: align,
-    ...(align === 'right' ? { indent: 1 } : {}),
-  };
+  const fonts = [
+    '<font><sz val="10"/><color rgb="FF111111"/><name val="Arial"/></font>', // 0 normal
+    '<font><b/><sz val="14"/><color rgb="FF111111"/><name val="Arial"/></font>', // 1 company
+    '<font><sz val="9"/><color rgb="FF222222"/><name val="Arial"/></font>', // 2 line
+    '<font><b/><sz val="12"/><color rgb="FF111111"/><name val="Arial"/></font>', // 3 title
+    '<font><b/><sz val="8"/><color rgb="FF222222"/><name val="Arial"/></font>', // 4 tag
+    '<font><sz val="9"/><color rgb="FF444444"/><name val="Arial"/></font>', // 5 muted
+    '<font><b/><sz val="9"/><color rgb="FF222222"/><name val="Arial"/></font>', // 6 head
+    '<font><sz val="9"/><color rgb="FF111111"/><name val="Arial"/></font>', // 7 cell
+    '<font><b/><sz val="9"/><color rgb="FF111111"/><name val="Arial"/></font>', // 8 bold cell
+    '<font><sz val="9"/><color rgb="FF555555"/><name val="Arial"/></font>', // 9 label
+  ].join('');
 
-  if (value === null || value === undefined || value === '') {
-    put(row, col, null, base);
+  const fills =
+    '<fill><patternFill patternType="none"/></fill>' +
+    '<fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F2F4"/><bgColor indexed="64"/></patternFill></fill>' + // 2 header
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFD71F26"/><bgColor indexed="64"/></patternFill></fill>'; // 3 red
 
-    return;
-  }
+  const line = (side: string, style: string, color: string): string =>
+    `<${side} style="${style}"><color rgb="${color}"/></${side}>`;
 
-  if (column.type === 'money' && typeof value === 'number') {
-    put(
-      row,
-      col,
-      value / 100,
-      { ...base, numFmt: value % 100 === 0 ? 'General' : '0.00' },
-      formula,
-    );
+  const borders = [
+    '<border><left/><right/><top/><bottom/><diagonal/></border>', // 0 none
+    `<border><left/><right/>${line('top', 'thin', 'FF888888')}${line('bottom', 'medium', 'FF666666')}<diagonal/></border>`, // 1 head
+    `<border><left/><right/><top/>${line('bottom', 'thin', 'FFD0D0D0')}<diagonal/></border>`, // 2 row
+    `<border><left/><right/>${line('top', 'medium', 'FF555555')}${line('bottom', 'medium', 'FF555555')}<diagonal/></border>`, // 3 total
+    `<border>${line('left', 'thin', 'FF777777')}${line('right', 'thin', 'FF777777')}${line('top', 'thin', 'FF777777')}${line('bottom', 'thin', 'FF777777')}<diagonal/></border>`, // 4 tag box
+    `<border><left/><right/><top/>${line('bottom', 'thin', 'FFDDDDDD')}<diagonal/></border>`, // 5 soft row
+  ].join('');
 
-    return;
-  }
+  const xf = (
+    numFmt: number,
+    font: number,
+    fill: number,
+    border: number,
+    align = '',
+  ): string =>
+    `<xf numFmtId="${numFmt}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"` +
+    `${numFmt ? ' applyNumberFormat="1"' : ''} applyFont="1"` +
+    `${fill ? ' applyFill="1"' : ''}${border ? ' applyBorder="1"' : ''}` +
+    `${align ? ` applyAlignment="1">${align}</xf>` : '/>'}`;
 
-  if (column.type === 'number' && typeof value === 'number') {
-    put(row, col, value, { ...base, numFmt: '#,##0' }, formula);
+  const left = '<alignment horizontal="left" vertical="center" wrapText="1"/>';
+  const leftTop = '<alignment horizontal="left" vertical="top" wrapText="1"/>';
+  const right = '<alignment horizontal="right" vertical="top" wrapText="1" indent="1"/>';
+  const rightMid = '<alignment horizontal="right" vertical="center"/>';
+  const center = '<alignment horizontal="center" vertical="top" wrapText="1"/>';
+  const centerMid = '<alignment horizontal="center" vertical="center"/>';
+  const headLeft = '<alignment horizontal="left" vertical="center" wrapText="1"/>';
+  const headRight = '<alignment horizontal="right" vertical="center" wrapText="1" indent="1"/>';
+  const headCenter = '<alignment horizontal="center" vertical="center" wrapText="1"/>';
 
-    return;
-  }
+  const cellXfs = [
+    xf(0, 0, 0, 0), // 0 normal
+    xf(0, 1, 0, 0, '<alignment vertical="center"/>'), // 1 company
+    xf(0, 2, 0, 0, '<alignment vertical="center"/>'), // 2 line
+    xf(0, 0, 3, 0), // 3 red rule
+    xf(0, 3, 0, 0, '<alignment horizontal="left" vertical="center"/>'), // 4 title
+    xf(0, 4, 0, 4, centerMid), // 5 tag
+    xf(0, 5, 0, 0, '<alignment horizontal="left" vertical="center"/>'), // 6 muted
+    xf(0, 9, 0, 0), // 7 label
+    xf(0, 8, 0, 0), // 8 value
+    xf(0, 6, 2, 1, headLeft), // 9 head
+    xf(0, 6, 2, 1, headRight), // 10 head right
+    xf(0, 6, 2, 1, headCenter), // 11 head center
+    xf(0, 7, 0, 2, leftTop), // 12 cell
+    xf(0, 7, 0, 2, right), // 13 cell right
+    xf(0, 7, 0, 2, center), // 14 cell center
+    xf(164, 7, 0, 2, right), // 15 money
+    xf(3, 7, 0, 2, right), // 16 number #,##0
+    xf(165, 7, 0, 2, leftTop), // 17 date
+    xf(0, 8, 0, 3, left), // 18 total
+    xf(0, 8, 0, 3, headRight), // 19 total right
+    xf(164, 8, 0, 3, headRight), // 20 total money
+    xf(3, 8, 0, 3, headRight), // 21 total number
+    xf(0, 8, 0, 0, '<alignment horizontal="left" vertical="center"/>'), // 22 box title
+    xf(0, 7, 0, 5, '<alignment horizontal="left" vertical="center"/>'), // 23 box label
+    xf(3, 8, 0, 5, rightMid), // 24 box value
+    xf(164, 8, 0, 5, rightMid), // 25 box money
+    xf(0, 5, 0, 0, leftTop), // 26 note
+    xf(0, 5, 0, 0, '<alignment horizontal="center" vertical="center"/>'), // 27 empty
+    xf(0, 9, 0, 0, '<alignment horizontal="left" vertical="bottom"/>'), // 28 subject label
+    xf(0, 8, 0, 0, '<alignment horizontal="left" vertical="top"/>'), // 29 subject value
+    xf(0, 5, 0, 0, '<alignment horizontal="right" vertical="center"/>'), // 30 muted right
+    xf(0, 8, 0, 0, '<alignment horizontal="center" vertical="center"/>'), // 31 e-mail line
+  ].join('');
 
-  if (column.type === 'date' && isIsoDate(value) && !total) {
-    const serial = excelSerial(value);
-
-    if (serial !== null) {
-      put(row, col, serial, {
-        ...base,
-        h: 'center',
-        numFmt: 'dd\\-mm\\-yyyy',
-      });
-
-      return;
-    }
-  }
-
-  const text =
-    column.type === 'status' ? statusLabel(String(value)) : String(value);
-
-  put(row, col, text, { ...base, wrap: true });
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="2">' +
+    `<numFmt numFmtId="164" formatCode="${xmlEscape(indian)}"/>` +
+    '<numFmt numFmtId="165" formatCode="dd\\ mmm\\ yyyy"/>' +
+    '</numFmts>' +
+    `<fonts count="10">${fonts}</fonts>` +
+    `<fills count="4">${fills}</fills>` +
+    `<borders count="6">${borders}</borders>` +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    `<cellXfs count="32">${cellXfs}</cellXfs>` +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>'
+  );
 }
 
-/* ------------------------------------------------------------- workbook */
+function signatureAnchorXml(
+  signature: SignaturePlacement | null,
+  emu: number,
+): string {
+  if (!signature) {
+    return '';
+  }
+
+  const cx = signature.widthPx * emu;
+  const cy = signature.heightPx * emu;
+
+  return (
+    '<xdr:oneCellAnchor>' +
+    `<xdr:from><xdr:col>${signature.col}</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>${signature.row}</xdr:row><xdr:rowOff>19050</xdr:rowOff></xdr:from>` +
+    `<xdr:ext cx="${cx}" cy="${cy}"/>` +
+    '<xdr:pic>' +
+    '<xdr:nvPicPr><xdr:cNvPr id="3" name="Signature" descr="Signature"/>' +
+    '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+    '<xdr:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+    '<xdr:spPr><a:xfrm><a:off x="0" y="0"/>' +
+    `<a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>' +
+    '</xdr:pic><xdr:clientData/></xdr:oneCellAnchor>'
+  );
+}
+
+function drawingXml(signature: SignaturePlacement | null): string {
+  // Logo in A1, kept at its natural aspect ratio (height ~ 4 rows).
+  const heightPt = 24 + (LOGO_ROWS - 1) * LOGO_ROW_HEIGHT;
+  const heightPx = Math.round(heightPt * (96 / 72)) - 8;
+  const widthPx = Math.round((heightPx * LOGO_WIDTH) / LOGO_HEIGHT);
+  const emu = 9525;
+
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<xdr:oneCellAnchor>' +
+    '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from>' +
+    `<xdr:ext cx="${widthPx * emu}" cy="${heightPx * emu}"/>` +
+    '<xdr:pic>' +
+    '<xdr:nvPicPr><xdr:cNvPr id="2" name="Moraya logo" descr="Moraya Land Surveyors logo"/>' +
+    '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+    '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+    '<xdr:spPr><a:xfrm><a:off x="0" y="0"/>' +
+    `<a:ext cx="${widthPx * emu}" cy="${heightPx * emu}"/></a:xfrm>` +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>' +
+    '</xdr:pic><xdr:clientData/></xdr:oneCellAnchor>' +
+    signatureAnchorXml(signature, emu) +
+    '</xdr:wsDr>'
+  );
+}
 
 export function renderReportXlsx(
   result: ReportResult,
@@ -1313,11 +908,8 @@ export function renderReportXlsx(
         };
 
   const sheetName = safeSheetName(reportTitle(withCompany));
-  const book = new StyleBook();
-  const sheet = buildSheet(withCompany, book);
+  const sheet = buildSheet(withCompany);
   const encoder = new TextEncoder();
-
-  const hasJpeg = sheet.images.some((image) => image.extension === 'jpeg');
 
   const contentTypes =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -1325,7 +917,7 @@ export function renderReportXlsx(
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Default Extension="png" ContentType="image/png"/>' +
-    (hasJpeg ? '<Default Extension="jpeg" ContentType="image/jpeg"/>' : '') +
+    '<Default Extension="jpeg" ContentType="image/jpeg"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
     '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
@@ -1338,21 +930,18 @@ export function renderReportXlsx(
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
     '</Relationships>';
 
-  // Print area = the bill block (B..last column), the table header repeats on
-  // every printed page.
-  const quoted = xmlEscape(`'${sheetName.replace(/'/g, "''")}'`);
-  const definedNames =
-    '<definedNames>' +
-    `<definedName name="_xlnm.Print_Area" localSheetId="0">${quoted}!$B$1:$${columnName(sheet.lastCol)}$${sheet.lastRow}</definedName>` +
-    `<definedName name="_xlnm.Print_Titles" localSheetId="0">${quoted}!$${sheet.headerRow}:$${sheet.headerRow}</definedName>` +
-    '</definedNames>';
+  // Repeat the table header on every printed page.
+  const printTitles =
+    `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">` +
+    `${xmlEscape(`'${sheetName.replace(/'/g, "''")}'`)}!$${sheet.headerRow}:$${sheet.headerRow}` +
+    '</definedName></definedNames>';
 
   const workbook =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     `<sheets><sheet name="${xmlEscape(sheetName)}" sheetId="1" r:id="rId1"/></sheets>` +
-    `${definedNames}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+    `${printTitles}</workbook>`;
 
   const workbookRelationships =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -1367,40 +956,28 @@ export function renderReportXlsx(
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>' +
     '</Relationships>';
 
-  const drawing =
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
-    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
-    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    sheet.images.map((image) => image.anchor).join('') +
-    '</xdr:wsDr>';
-
   const drawingRelationships =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    sheet.images
-      .map(
-        (image, index) =>
-          `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${image.path.split('/').pop()}"/>`,
-      )
-      .join('') +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/>' +
+    (sheet.signature
+      ? `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/signature.${sheet.signature.type}"/>`
+      : '') +
     '</Relationships>';
 
-  const files: Record<string, Uint8Array> = {
+  return zipSync({
     '[Content_Types].xml': encoder.encode(contentTypes),
     '_rels/.rels': encoder.encode(rootRelationships),
     'xl/workbook.xml': encoder.encode(workbook),
     'xl/_rels/workbook.xml.rels': encoder.encode(workbookRelationships),
-    'xl/styles.xml': encoder.encode(book.xml()),
+    'xl/styles.xml': encoder.encode(buildStylesXml()),
     'xl/worksheets/sheet1.xml': encoder.encode(sheet.xml),
     'xl/worksheets/_rels/sheet1.xml.rels': encoder.encode(sheetRelationships),
-    'xl/drawings/drawing1.xml': encoder.encode(drawing),
+    'xl/drawings/drawing1.xml': encoder.encode(drawingXml(sheet.signature)),
     'xl/drawings/_rels/drawing1.xml.rels': encoder.encode(drawingRelationships),
-  };
-
-  for (const image of sheet.images) {
-    files[image.path] = image.bytes;
-  }
-
-  return zipSync(files);
+    'xl/media/logo.png': logoPngBytes(),
+    ...(sheet.signature
+      ? { [`xl/media/signature.${sheet.signature.type}`]: sheet.signature.bytes }
+      : {}),
+  });
 }

@@ -68,9 +68,22 @@ function buildGroups(items: NavItem[]) {
   const used = new Set<string>();
   const result: { key: string; items: NavItem[] }[] = [];
 
+  // "Add Work" is listed in both the admin ("Operations") and the worker
+  // ("Work") groups. Each side shows it once, in its own group.
+  const adminSide = items.some((item) =>
+    item.path.startsWith('/admin'),
+  );
+
   for (const group of GROUPS) {
-    const list = items.filter((item) =>
-      group.members.includes(item.key),
+    const list = items.filter(
+      (item) =>
+        group.members.includes(item.key) &&
+        !used.has(item.key) &&
+        !(
+          item.key === 'nav.addWork' &&
+          group.key ===
+            (adminSide ? 'nav.group.work' : 'nav.group.operations')
+        ),
     );
     list.forEach((item) => used.add(item.key));
 

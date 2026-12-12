@@ -136,6 +136,12 @@ const doc = {
   'doc.invoice.filters': 'फिल्टर',
   'doc.invoice.summary': 'सारांश',
   'doc.invoice.pending': 'प्रलंबित',
+
+  'doc.signature.label': 'सही',
+  'doc.signature.digital': 'डिजिटल सही',
+  'doc.signature.manual': 'सही नाही (हाताने सही करा)',
+  'doc.signature.manualHint': 'सहीची जागा रिकामी ठेवली आहे. प्रिंट काढून हाताने सही करा.',
+  'doc.signature.missing': 'अजून डिजिटल सही जतन केलेली नाही. ती जागा रिकामी राहील.',
 };
 
 export default doc;

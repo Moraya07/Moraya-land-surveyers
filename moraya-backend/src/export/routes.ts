@@ -24,6 +24,13 @@ import { renderReportXlsx } from './xlsx';
 
 const reportFormatSchema = z.enum(['pdf', 'xlsx']);
 const invoiceFormatSchema = z.literal('pdf');
+
+/**
+ * digital = the saved company signature is printed on the signature line.
+ * manual  = the line is left blank so the person can sign by hand.
+ */
+const signatureModeSchema = z.enum(['digital', 'manual']);
+type SignatureMode = z.infer<typeof signatureModeSchema>;
 const invoiceIdSchema = z.string().uuid();
 
 interface InvoiceExportSite {
@@ -105,6 +112,22 @@ function parseReportFormat(value: string | undefined): 'pdf' | 'xlsx' {
   if (!parsed.success) {
     throw AppError.validation({
       format: ['Format must be pdf or xlsx.'],
+    });
+  }
+
+  return parsed.data;
+}
+
+function parseSignatureMode(value: string | undefined): SignatureMode {
+  if (value === undefined || value === '') {
+    return 'digital';
+  }
+
+  const parsed = signatureModeSchema.safeParse(value);
+
+  if (!parsed.success) {
+    throw AppError.validation({
+      signature: ['Signature must be digital or manual.'],
     });
   }
 
@@ -213,6 +236,10 @@ exportRoutes.get(
       c.req.query('format'),
     );
 
+    const signatureMode = parseSignatureMode(
+      c.req.query('signature'),
+    );
+
     const filters = parseReportFilters(c);
 
     validateReportRequiredFilters(definition, filters);
@@ -241,7 +268,10 @@ exportRoutes.get(
       bank: settings.bank,
       signature: settings.signature,
       contactNote: settings.invoice.contactNote,
-      signatureImage: await loadSignatureImage(c.get('db')),
+      signatureImage:
+        signatureMode === 'digital'
+          ? await loadSignatureImage(c.get('db'))
+          : null,
     };
 
     let bytes: Uint8Array;
@@ -289,6 +319,10 @@ exportRoutes.get(
       c.req.query('format'),
     );
 
+    const signatureMode = parseSignatureMode(
+      c.req.query('signature'),
+    );
+
     const db = c.get('db');
 
     const [invoiceResult, settings] = await Promise.all([
@@ -322,7 +356,9 @@ exportRoutes.get(
       const data = invoicePrintData(
         row,
         settings,
-        await loadSignatureImage(c.get('db')),
+        signatureMode === 'digital'
+          ? await loadSignatureImage(c.get('db'))
+          : null,
       );
 
       if (format !== 'pdf') {

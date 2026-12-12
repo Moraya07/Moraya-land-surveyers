@@ -1,6 +1,7 @@
 import { categoryText } from '../../../lib/categories';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useReturnTo } from '../../../lib/returnTo';
 import { useState } from 'react';
 
 import { api } from '../../../api/client';
@@ -23,6 +24,7 @@ import { formatEmployeeCode } from '../../../lib/employeeCode';
 export function ExpenseDetailsPage() {
   const { t } = useT();
   const { id = '' } = useParams<{ id: string }>();
+  const { back } = useReturnTo('/admin/expenses');
   const { can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -94,7 +96,7 @@ export function ExpenseDetailsPage() {
     <div className="space-y-4">
       <PageHeader
         title={expense.expenseNo}
-        backTo="/admin/expenses"
+        backTo={back}
         actions={
           canVoid ? (
             <Button

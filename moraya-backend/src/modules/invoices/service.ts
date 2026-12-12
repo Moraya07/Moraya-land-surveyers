@@ -20,7 +20,8 @@ import {
   getInvoiceRowById,
   getInvoiceSite,
   getSettingsValues,
-  getVisitDates,
+  getBilledVisitDates,
+  getSiteVisits,
   insertInvoiceItems,
   insertInvoiceRow,
   insertInvoiceVisitDates,
@@ -30,6 +31,7 @@ import {
   type InvoiceDto,
   type InvoiceItem,
   type InvoiceListResult,
+  type SiteVisit,
 } from './repo';
 
 export function computeInvoiceTotals(
@@ -112,32 +114,46 @@ export async function getInvoice(
 export async function getVisitSuggestion(
   db: SupabaseClient,
   query: VisitSuggestionQuery,
-): Promise<{
-  siteId: string;
-  from: string;
-  to: string;
-  visitDates: string[];
-  quantity: number;
-  suggestedRatePaise: number | null;
-}> {
+): Promise<VisitSuggestionResult> {
   const site = await getInvoiceSite(db, query.siteId);
   if (!site) throw AppError.notFound('Site');
 
-  const visitDates = await getVisitDates(
-    db,
-    query.siteId,
-    query.from,
-    query.to,
-  );
+  const [visits, billedDates] = await Promise.all([
+    getSiteVisits(db, query.siteId, query.from, query.to),
+    getBilledVisitDates(db, query.siteId, query.invoiceId),
+  ]);
+
+  const billed = new Set(billedDates);
+  const unbilled = visits.filter((visit) => !billed.has(visit.date));
+  const visitDates = unbilled.map((visit) => visit.date);
 
   return {
     siteId: query.siteId,
-    from: query.from,
-    to: query.to,
+    from: query.from ?? null,
+    to: query.to ?? null,
+    // Dates to pre-load into the invoice: every visit not billed elsewhere.
     visitDates,
     quantity: visitDates.length,
     suggestedRatePaise: site.defaultRatePaise,
+    // Detail behind the dates, including the ones skipped as already billed.
+    visits,
+    entryCount: unbilled.reduce((sum, visit) => sum + visit.entries, 0),
+    alreadyBilledDates: visits
+      .filter((visit) => billed.has(visit.date))
+      .map((visit) => visit.date),
   };
+}
+
+export interface VisitSuggestionResult {
+  siteId: string;
+  from: string | null;
+  to: string | null;
+  visitDates: string[];
+  quantity: number;
+  suggestedRatePaise: number | null;
+  visits: SiteVisit[];
+  entryCount: number;
+  alreadyBilledDates: string[];
 }
 
 export async function createInvoice(

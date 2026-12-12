@@ -9,6 +9,7 @@ import type { InvoiceDto, PaymentDto, PaymentMode } from '../../../api/types';
 import { useAuth } from '../../../api/session';
 import { useT } from '../../../i18n';
 import { formatDate, formatMoney, todayISO } from '../../../lib/format';
+import { useReturnTo } from '../../../lib/returnTo';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { KeyValueList } from '../../../components/data/KeyValueList';
 import { Money } from '../../../components/data/Money';
@@ -53,6 +54,7 @@ export function InvoiceDetailsPage() {
   const { can } = useAuth();
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { back, carry } = useReturnTo('/admin/invoices');
   const queryClient = useQueryClient();
   const toast = useToast();
   const canManage = can('billing_management');
@@ -209,11 +211,11 @@ export function InvoiceDetailsPage() {
 
   const actions: ReactNode = (
     <>
-      {isDraft && canManage && <Button variant="secondary" onClick={() => navigate(`/admin/invoices/${id}/edit`)}>{t('invoiceDetails.actions.edit')}</Button>}
-      {(isDraft || isCancelled) && canManage && <Button variant="secondary" onClick={() => navigate(`/admin/invoices/${id}/print`)}>{t('invoiceDetails.actions.preview')}</Button>}
+      {isDraft && canManage && <Button variant="secondary" onClick={() => navigate(carry(`/admin/invoices/${id}/edit`))}>{t('invoiceDetails.actions.edit')}</Button>}
+      {(isDraft || isCancelled) && canManage && <Button variant="secondary" onClick={() => navigate(carry(`/admin/invoices/${id}/print`))}>{t('invoiceDetails.actions.preview')}</Button>}
       {isDraft && canManage && <Button onClick={() => setIssueOpen(true)}>{t('invoiceDetails.actions.issue')}</Button>}
       {isDraft && canManage && <Button variant="danger" onClick={() => setCancelOpen(true)}>{t('invoiceDetails.actions.cancel')}</Button>}
-      {isIssued && canManage && <Button variant="secondary" onClick={() => navigate(`/admin/invoices/${id}/print`)}>{t('invoiceDetails.actions.print')}</Button>}
+      {isIssued && canManage && <Button variant="secondary" onClick={() => navigate(carry(`/admin/invoices/${id}/print`))}>{t('invoiceDetails.actions.print')}</Button>}
       {isIssued && canManage && <Button variant="secondary" onClick={() => setEmailOpen(true)}>{t('invoiceDetails.actions.email')}</Button>}
       {canRecordPayment && canManage && <Button onClick={openPaymentDialog}>{t('invoiceDetails.actions.recordPayment')}</Button>}
       {isIssued && canManage && <Button variant="danger" disabled={invoice.paidPaise > 0} onClick={() => setCancelOpen(true)}>{t('invoiceDetails.actions.cancel')}</Button>}
@@ -222,7 +224,7 @@ export function InvoiceDetailsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={invoiceLabel} subtitle={invoice.site.name} actions={actions} />
+      <PageHeader title={invoiceLabel} subtitle={invoice.site.name} backTo={back} actions={actions} />
 
       {isCancelled && invoice.cancelReason && (
         <div role="status" className="rounded-lg border border-bad/30 bg-bad-soft px-4 py-3 text-sm text-bad">

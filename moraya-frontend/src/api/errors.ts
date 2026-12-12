@@ -115,9 +115,15 @@ export function friendlyError(
 
     const translated = t(`errors.${error.code}`);
 
-    return translated === `errors.${error.code}`
+    const text = translated === `errors.${error.code}`
       ? error.message || t('errors.generic')
       : translated;
+
+    // A server fault carries no useful detail for the user; add the request
+    // reference so the failing call can be found in the server logs.
+    return error.status >= 500 && error.requestId
+      ? `${text} (Ref: ${error.requestId})`
+      : text;
   }
 
   if (

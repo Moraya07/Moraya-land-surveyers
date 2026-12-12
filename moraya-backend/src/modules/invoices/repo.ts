@@ -118,6 +118,7 @@ interface DbInvoiceTotalRow {
 
 interface DbWorkDateRow {
   work_date: string;
+  status?: string;
 }
 
 interface DbSettingRow {
@@ -375,30 +376,118 @@ export async function getInvoiceRowById(
   return mapInvoiceRow(data as unknown as DbInvoiceRow);
 }
 
-export async function getVisitDates(
+/**
+ * Work entries that count as a site visit. Every entry an employee has
+ * submitted counts the moment it is submitted (PENDING_VERIFICATION) and
+ * stays counted once verified. Drafts, entries sent back for changes and
+ * rejected / cancelled entries do not.
+ */
+export const VISIT_COUNTING_STATUSES = [
+  'PENDING_VERIFICATION',
+  'VERIFIED',
+] as const;
+
+export interface SiteVisit {
+  /** The work day (one visit = one work day at the site). */
+  date: string;
+  /** Employee work entries recorded for the site on that day. */
+  entries: number;
+  /** How many of those entries are already verified. */
+  verifiedEntries: number;
+}
+
+/**
+ * Visits for a site, one per work day, built from employee work entries.
+ * `from` / `to` are optional; leave both out to get every visit.
+ */
+export async function getSiteVisits(
   db: SupabaseClient,
   siteId: string,
-  from: string,
-  to: string,
-): Promise<string[]> {
-  const { data, error } = await db
+  from?: string,
+  to?: string,
+): Promise<SiteVisit[]> {
+  let query = db
     .from('work_entries')
-    .select('work_date')
+    .select('work_date,status')
     .eq('site_id', siteId)
-    .eq('status', 'VERIFIED')
-    .gte('work_date', from)
-    .lte('work_date', to)
-    .order('work_date', { ascending: true });
+    .in('status', [...VISIT_COUNTING_STATUSES]);
+
+  if (from) query = query.gte('work_date', from);
+  if (to) query = query.lte('work_date', to);
+
+  const { data, error } = await query
+    .order('work_date', { ascending: true })
+    .range(0, 4999);
 
   if (error) {
     throw fromSupabaseError(error);
   }
 
+  const byDate = new Map<string, SiteVisit>();
+
+  for (const row of (data ?? []) as DbWorkDateRow[]) {
+    const visit = byDate.get(row.work_date) ?? {
+      date: row.work_date,
+      entries: 0,
+      verifiedEntries: 0,
+    };
+    visit.entries += 1;
+    if (row.status === 'VERIFIED') visit.verifiedEntries += 1;
+    byDate.set(row.work_date, visit);
+  }
+
+  return [...byDate.values()].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+}
+
+/** Kept for callers that only need the dates. */
+export async function getVisitDates(
+  db: SupabaseClient,
+  siteId: string,
+  from?: string,
+  to?: string,
+): Promise<string[]> {
+  return (await getSiteVisits(db, siteId, from, to)).map(
+    (visit) => visit.date,
+  );
+}
+
+/**
+ * Visit dates of this site that are already on a live (non-cancelled)
+ * invoice, so they are not billed twice. `exceptInvoiceId` leaves out the
+ * invoice being edited.
+ */
+export async function getBilledVisitDates(
+  db: SupabaseClient,
+  siteId: string,
+  exceptInvoiceId?: string,
+): Promise<string[]> {
+  const { data, error } = await db
+    .from('invoice_visit_dates')
+    .select(
+      'visit_date,invoice_id,invoice:invoices!inner(site_id,status)',
+    )
+    .eq('invoice.site_id', siteId)
+    .neq('invoice.status', 'CANCELLED')
+    .range(0, 4999);
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  const rows = (data ?? []) as unknown as {
+    visit_date: string;
+    invoice_id: string;
+  }[];
+
   return [
     ...new Set(
-      ((data ?? []) as DbWorkDateRow[]).map((row) => row.work_date),
+      rows
+        .filter((row) => row.invoice_id !== exceptInvoiceId)
+        .map((row) => row.visit_date),
     ),
-  ];
+  ].sort();
 }
 
 export async function insertInvoiceRow(

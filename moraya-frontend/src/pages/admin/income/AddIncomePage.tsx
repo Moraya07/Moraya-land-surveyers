@@ -20,6 +20,7 @@ import type {
   IncomeStatus,
 } from '../../../api/types';
 
+import { useReturnTo } from '../../../lib/returnTo';
 import { useT } from '../../../i18n';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Button } from '../../../components/ui/Button';
@@ -89,6 +90,7 @@ export function AddIncomePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
+  const { back, carry } = useReturnTo('/admin/income');
 
   const [siteId, setSiteId] = useState(
     searchParams.get('siteId') ?? '',
@@ -162,7 +164,8 @@ export function AddIncomePage() {
         'dashboard',
       );
 
-      navigate(`/admin/income/${row.id}`);
+      // replace: Back from the details must not reopen this (already saved) form.
+      navigate(carry(`/admin/income/${row.id}`), { replace: true });
     },
 
     onError: (e) =>
@@ -212,7 +215,7 @@ export function AddIncomePage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <PageHeader
         title={t('incomeAdd.title')}
-        backTo="/admin/income"
+        backTo={back}
       />
 
       <form
@@ -341,7 +344,7 @@ export function AddIncomePage() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => navigate('/admin/income')}
+            onClick={() => navigate(back)}
           >
             {t('common.cancel')}
           </Button>

@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useReturnTo } from '../../../lib/returnTo';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
 
@@ -32,6 +33,7 @@ export function InvoicePrintPage() {
   const { isMainAdmin } = useAuth();
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { back, carry } = useReturnTo('/admin/invoices');
   const toast = useToast();
 
   const [emailOpen, setEmailOpen] = useState(false);
@@ -84,7 +86,7 @@ export function InvoicePrintPage() {
         description={t('invoicePrint.notFoundDescription')}
         action={
           <Link
-            to="/admin/invoices"
+            to={back}
             className="inline-flex min-h-11 items-center rounded border border-line px-4 text-sm font-medium text-ink hover:bg-neutral-soft"
           >
             {t('invoicePrint.backToInvoices')}
@@ -148,7 +150,7 @@ export function InvoicePrintPage() {
             variant="secondary"
             fullWidth
             className="sm:w-auto"
-            onClick={() => navigate(`/admin/invoices/${id}`)}
+            onClick={() => navigate(carry(`/admin/invoices/${id}`))}
           >
             {t('invoicePrint.back')}
           </Button>

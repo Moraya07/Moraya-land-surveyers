@@ -13,6 +13,7 @@ import type {
   IncomeStatus,
 } from '../../../api/types';
 
+import { useReturnTo } from '../../../lib/returnTo';
 import { useT } from '../../../i18n';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { KeyValueList } from '../../../components/data/KeyValueList';
@@ -30,6 +31,7 @@ import { TextInput } from '../../../components/ui/fields/TextInput';
 import { Textarea } from '../../../components/ui/fields/Textarea';
 
 export function IncomeDetailsPage() {
+  const { back } = useReturnTo('/admin/income');
   const { id = '' } = useParams();
   const { t } = useT();
   const queryClient = useQueryClient();
@@ -227,7 +229,7 @@ export function IncomeDetailsPage() {
       <PageHeader
         title={row.incomeNo}
         subtitle={row.siteName}
-        backTo="/admin/income"
+        backTo={back}
         actions={
           !locked && (
             <>

@@ -340,9 +340,11 @@ async function loadSite(
 
 function pendingTotals(rows: Row[]): {
   workEntries: number;
+  visits: number;
   expensePaise: number;
 } {
   const ids = new Set<string>();
+  const submittedRows: Row[] = [];
   let totalExpense = 0;
 
   for (const row of rows) {
@@ -354,10 +356,17 @@ function pendingTotals(rows: Row[]): {
 
     ids.add(id);
     totalExpense += expensePaise(row);
+
+    // A submitted entry counts as a site visit straight away, so it shows
+    // here before it is verified. Entries sent back for changes do not.
+    if (str(row.status) === 'PENDING_VERIFICATION') {
+      submittedRows.push(row);
+    }
   }
 
   return {
     workEntries: ids.size,
+    visits: distinctVisits(submittedRows),
     expensePaise: totalExpense,
   };
 }
@@ -688,7 +697,7 @@ async function buildOverallWorkSiteReport(
 
     pending = includeExpense
       ? totals
-      : { workEntries: totals.workEntries };
+      : { workEntries: totals.workEntries, visits: totals.visits };
   }
 
   const notes = [

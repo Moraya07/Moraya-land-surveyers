@@ -2,6 +2,7 @@ import { categoryText } from '../../../lib/categories';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useReturnTo } from '../../../lib/returnTo';
 
 import { api } from '../../../api/client';
 import { invalidate } from '../../../api/invalidate';
@@ -26,6 +27,7 @@ type DialogAction = 'approve' | ReviewAction | null;
 
 export function WorkEntryDetailsPage() {
   const { id = '' } = useParams();
+  const { back } = useReturnTo('/admin/work');
   const { t } = useT();
   const { can } = useAuth();
   const toast = useToast();
@@ -130,7 +132,7 @@ export function WorkEntryDetailsPage() {
     <div className="space-y-5">
       <PageHeader
         title={detail.entryNo}
-        backTo="/admin/work"
+        backTo={back}
         actions={
           hasVerification && (isPending || canCancel) ? (
             <div className="flex flex-wrap gap-2">

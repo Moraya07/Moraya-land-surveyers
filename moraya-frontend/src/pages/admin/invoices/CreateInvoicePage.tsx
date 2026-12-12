@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
@@ -8,6 +8,7 @@ import { invalidate } from '../../../api/invalidate';
 import type { InvoiceDto, SiteDto, VisitSuggestion } from '../../../api/types';
 import { useT } from '../../../i18n';
 import { formatDate, todayISO } from '../../../lib/format';
+import { useReturnTo } from '../../../lib/returnTo';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Money } from '../../../components/data/Money';
 import { Button } from '../../../components/ui/Button';
@@ -72,6 +73,7 @@ export function CreateInvoicePage() {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const isEdit = Boolean(id);
+  const { back: returnBack, carry } = useReturnTo('/admin/invoices');
 
   const [siteId, setSiteId] = useState(searchParams.get('siteId') ?? '');
   const [siteSearch, setSiteSearch] = useState('');
@@ -87,6 +89,16 @@ export function CreateInvoicePage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmFetchOpen, setConfirmFetchOpen] = useState(false);
   const [loadedInvoiceId, setLoadedInvoiceId] = useState('');
+  // Entries behind each pre-loaded visit day, and days skipped as already billed.
+  const [visitInfo, setVisitInfo] = useState<{
+    entriesByDate: Record<string, number>;
+    entryCount: number;
+    alreadyBilled: number;
+  } | null>(null);
+  // Once the admin edits the visit list by hand, we stop overwriting it automatically.
+  const visitsTouchedRef = useRef(false);
+  const latestSiteRef = useRef('');
+  latestSiteRef.current = siteId;
 
   const invoiceQuery = useQuery({
     queryKey: ['invoices', 'detail', id],
@@ -127,7 +139,7 @@ export function CreateInvoicePage() {
       window.dispatchEvent(new CustomEvent('moraya:toast', {
         detail: { type: 'error', message: t('invoiceForm.locked') },
       }));
-      navigate(`/admin/invoices/${id}`, { replace: true, state: { from: location.pathname } });
+      navigate(carry(`/admin/invoices/${id}`), { replace: true, state: { from: location.pathname } });
       return;
     }
 
@@ -161,17 +173,36 @@ export function CreateInvoicePage() {
     });
   }, [clientName, isEdit, selectedSite]);
 
+  // Pre-load the site's visit rate into the first line as soon as the site is known.
+  useEffect(() => {
+    if (isEdit || !selectedSite?.defaultRatePaise) return;
+    const rate = selectedSite.defaultRatePaise;
+    setItems((current) => current.map((item, index) => index === 0 && item.ratePaise === null
+      ? { ...item, ratePaise: rate }
+      : item));
+  }, [isEdit, selectedSite]);
+
   const visitMutation = useMutation({
-    mutationFn: () => api.get<VisitSuggestion>('/invoices/visit-suggestion', {
-      siteId,
-      from: periodFrom,
-      to: periodTo,
-    }),
+    mutationFn: (request: { siteId: string; from: string; to: string }) =>
+      api.get<VisitSuggestion>('/invoices/visit-suggestion', {
+        siteId: request.siteId,
+        // Period is optional: without it every visit not yet billed is loaded.
+        ...(request.from ? { from: request.from } : {}),
+        ...(request.to ? { to: request.to } : {}),
+        ...(isEdit ? { invoiceId: id } : {}),
+      }),
     onSuccess: (suggestion) => {
+      // Ignore a late answer for a site the admin has already switched away from.
+      if (suggestion.siteId !== latestSiteRef.current) return;
       setVisitDates(suggestion.visitDates);
+      setVisitInfo({
+        entriesByDate: Object.fromEntries(suggestion.visits.map((visit) => [visit.date, visit.entries])),
+        entryCount: suggestion.entryCount,
+        alreadyBilled: suggestion.alreadyBilledDates.length,
+      });
       setItems((current) => current.map((item, index) => index === 0 ? {
         ...item,
-        quantity: String(suggestion.quantity),
+        quantity: suggestion.quantity > 0 ? String(suggestion.quantity) : item.quantity,
         ratePaise: item.ratePaise === null && suggestion.suggestedRatePaise !== null
           ? suggestion.suggestedRatePaise
           : item.ratePaise,
@@ -180,15 +211,29 @@ export function CreateInvoicePage() {
     },
   });
 
+  function fetchVisits() {
+    visitsTouchedRef.current = false;
+    visitMutation.mutate({ siteId, from: periodFrom, to: periodTo });
+  }
+
+  // New invoice: load the site's visits (and rate) automatically when the site or
+  // period changes, unless the admin has already adjusted the visit list by hand.
+  const autoFetchVisits = visitMutation.mutate;
+  useEffect(() => {
+    if (isEdit || !siteId || visitsTouchedRef.current) return;
+    if (periodFrom && periodTo && periodFrom > periodTo) return;
+    autoFetchVisits({ siteId, from: periodFrom, to: periodTo });
+  }, [autoFetchVisits, isEdit, periodFrom, periodTo, siteId]);
+
   const saveMutation = useMutation({
     mutationFn: async ({ payload }: SaveVariables) => isEdit
       ? api.patch<InvoiceDto>(`/invoices/${id}`, payload)
       : api.post<InvoiceDto>('/invoices', payload),
     onSuccess: async (invoice, variables) => {
       await invalidate(queryClient, 'invoices');
-      navigate(variables.mode === 'preview'
+      navigate(carry(variables.mode === 'preview'
         ? `/admin/invoices/${invoice.id}/print`
-        : `/admin/invoices/${invoice.id}`);
+        : `/admin/invoices/${invoice.id}`), { replace: true });
     },
   });
 
@@ -208,6 +253,8 @@ export function CreateInvoicePage() {
       setClientName('');
     }
     setVisitDates([]);
+    setVisitInfo(null);
+    visitsTouchedRef.current = false;
   }
 
   function addDate() {
@@ -220,6 +267,7 @@ export function CreateInvoicePage() {
       setFieldErrors((current) => ({ ...current, visits: t('invoiceForm.maxVisits') }));
       return;
     }
+    visitsTouchedRef.current = true;
     setVisitDates((current) => [...current, addVisitDate].sort());
     setAddVisitDate('');
     setFieldErrors((current) => ({ ...current, visits: '' }));
@@ -307,7 +355,7 @@ export function CreateInvoicePage() {
 
   return (
     <div className="mx-auto max-w-[860px] space-y-5">
-      <PageHeader title={isEdit ? t('invoiceForm.editTitle') : t('invoiceForm.title')} backTo={isEdit ? `/admin/invoices/${id}` : '/admin/invoices'} />
+      <PageHeader title={isEdit ? t('invoiceForm.editTitle') : t('invoiceForm.title')} backTo={isEdit ? carry(`/admin/invoices/${id}`) : returnBack} />
 
       <form onSubmit={submit} noValidate className="space-y-5">
         <section className="space-y-4 rounded-lg border border-line bg-surface p-4 sm:p-6">
@@ -347,14 +395,21 @@ export function CreateInvoicePage() {
         <section className="space-y-4 rounded-lg border border-line bg-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-ink">{t('invoiceForm.visits')} <span className="text-muted">({visitDates.length})</span></h2>
-            <Button type="button" variant="secondary" disabled={!siteId || !periodFrom || !periodTo || periodFrom > periodTo || visitMutation.isPending} loading={visitMutation.isPending} onClick={() => visitDates.length > 0 ? setConfirmFetchOpen(true) : visitMutation.mutate()}>{t('invoiceForm.fetchVisits')}</Button>
+            <Button type="button" variant="secondary" disabled={!siteId || (Boolean(periodFrom) && Boolean(periodTo) && periodFrom > periodTo) || visitMutation.isPending} loading={visitMutation.isPending} onClick={() => visitDates.length > 0 ? setConfirmFetchOpen(true) : fetchVisits()}>{t('invoiceForm.fetchVisits')}</Button>
           </div>
           <p className="text-sm text-muted">{t('invoiceForm.visitsHelp')}</p>
+          {visitInfo && (
+            <p className="text-sm text-ink" role="status">
+              {t('invoiceForm.visitsLoaded', { visits: visitDates.length, entries: visitInfo.entryCount })}
+              {visitInfo.alreadyBilled > 0 && <span className="text-muted"> {t('invoiceForm.visitsSkipped', { n: visitInfo.alreadyBilled })}</span>}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {visitDates.map((date) => (
               <span key={date} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-page px-3 text-xs text-ink">
                 {dateChip(date)}
-                <button type="button" aria-label={t('invoiceForm.removeDate', { date: dateChip(date) })} onClick={() => setVisitDates((current) => current.filter((value) => value !== date))} className="touch inline-flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-neutral-soft hover:text-ink"><X size={14} /></button>
+                {(visitInfo?.entriesByDate[date] ?? 0) > 1 && <span className="text-muted">×{visitInfo?.entriesByDate[date]}</span>}
+                <button type="button" aria-label={t('invoiceForm.removeDate', { date: dateChip(date) })} onClick={() => { visitsTouchedRef.current = true; setVisitDates((current) => current.filter((value) => value !== date)); }} className="touch inline-flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-neutral-soft hover:text-ink"><X size={14} /></button>
               </span>
             ))}
             {visitDates.length === 0 && <span className="text-sm text-muted">{t('invoiceForm.noVisits')}</span>}
@@ -422,7 +477,7 @@ export function CreateInvoicePage() {
 
         {(formError || saveMutation.error) && <p role="alert" className="rounded border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad">{formError || friendlyError(saveMutation.error, t)}</p>}
         <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
-          <Button type="button" variant="secondary" disabled={isBusy} onClick={() => navigate(isEdit ? `/admin/invoices/${id}` : '/admin/invoices')}>{t('common.cancel')}</Button>
+          <Button type="button" variant="secondary" disabled={isBusy} onClick={() => navigate(isEdit ? carry(`/admin/invoices/${id}`) : returnBack)}>{t('common.cancel')}</Button>
           <Button type="submit" value="draft" loading={saveMutation.isPending && saveMutation.variables?.mode === 'draft'} disabled={isBusy}>{t('invoiceForm.saveDraft')}</Button>
           <Button type="submit" value="preview" loading={saveMutation.isPending && saveMutation.variables?.mode === 'preview'} disabled={isBusy}>{t('invoiceForm.savePreview')}</Button>
         </div>
@@ -434,7 +489,7 @@ export function CreateInvoicePage() {
         message={t('invoiceForm.replaceConfirm')}
         confirmLabel={t('invoiceForm.fetchVisits')}
         loading={visitMutation.isPending}
-        onConfirm={() => visitMutation.mutate()}
+        onConfirm={fetchVisits}
         onClose={() => setConfirmFetchOpen(false)}
       />
     </div>

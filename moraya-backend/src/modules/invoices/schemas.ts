@@ -61,12 +61,15 @@ export const invoiceListQuerySchema = z.object({
   },
 );
 
+// from / to are optional: without a period every visit of the site is returned.
+// invoiceId (when editing a draft) keeps that invoice's own dates "unbilled".
 export const visitSuggestionQuerySchema = z.object({
   siteId: z.string().uuid(),
-  from: dateSchema,
-  to: dateSchema,
+  from: dateSchema.optional(),
+  to: dateSchema.optional(),
+  invoiceId: z.string().uuid().optional(),
 }).strict().refine(
-  (value) => value.from <= value.to,
+  (value) => !value.from || !value.to || value.from <= value.to,
   {
     message: 'The from date must be on or before the to date.',
     path: ['to'],

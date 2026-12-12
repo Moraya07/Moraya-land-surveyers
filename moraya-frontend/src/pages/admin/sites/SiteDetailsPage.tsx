@@ -1,7 +1,8 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { withReturnTo } from '../../../lib/returnTo';
 
 import { api } from '../../../api/client';
 import { invalidate } from '../../../api/invalidate';
@@ -35,6 +36,7 @@ type TabKey = 'overview' | 'work' | 'expenses' | 'income' | 'reports' | 'activit
 
 export function SiteDetailsPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const { t } = useT();
   const { can } = useAuth();
   const toast = useToast();
@@ -247,7 +249,7 @@ export function SiteDetailsPage() {
       render: (row) => (
         <Link
           className="font-medium text-primary"
-          to={`/admin/work/${row.id}`}
+          to={withReturnTo(`/admin/work/${row.id}`, `/admin/sites/${id}`)}
           onClick={(event) => event.stopPropagation()}
         >
           {row.entryNo}
@@ -366,10 +368,10 @@ export function SiteDetailsPage() {
           <div className="flex flex-wrap gap-2">
             {can('billing_management') && (
               <Button
-                onClick={() => {
-                  window.location.href =
-                    `/admin/invoices/new?siteId=${encodeURIComponent(id)}`;
-                }}
+                onClick={() => navigate(withReturnTo(
+                  `/admin/invoices/new?siteId=${encodeURIComponent(id)}`,
+                  `/admin/sites/${id}`,
+                ))}
               >
                 {t('siteDetails.actions.createInvoice')}
               </Button>
@@ -377,10 +379,10 @@ export function SiteDetailsPage() {
             {can('income_management') && (
               <Button
                 variant="secondary"
-                onClick={() => {
-                  window.location.href =
-                    `/admin/income/new?siteId=${encodeURIComponent(id)}`;
-                }}
+                onClick={() => navigate(withReturnTo(
+                  `/admin/income/new?siteId=${encodeURIComponent(id)}`,
+                  `/admin/sites/${id}`,
+                ))}
               >
                 {t('siteDetails.actions.addIncome')}
               </Button>
@@ -562,9 +564,7 @@ export function SiteDetailsPage() {
                 <Money paise={row.expense?.amountPaise} />
               </div>
             )}
-            onRowClick={(row) => {
-              window.location.href = `/admin/work/${row.id}`;
-            }}
+            onRowClick={(row) => navigate(withReturnTo(`/admin/work/${row.id}`, `/admin/sites/${id}`))}
             loading={workQuery.isPending}
             error={workQuery.error}
             onRetry={() => void workQuery.refetch()}
@@ -595,9 +595,7 @@ export function SiteDetailsPage() {
                 <StatusBadge kind="verification" status={row.status} />
               </div>
             )}
-            onRowClick={(row) => {
-              window.location.href = `/admin/expenses/${row.id}`;
-            }}
+            onRowClick={(row) => navigate(withReturnTo(`/admin/expenses/${row.id}`, `/admin/sites/${id}`))}
             loading={expenseQuery.isPending}
             error={expenseQuery.error}
             onRetry={() => void expenseQuery.refetch()}
@@ -628,9 +626,7 @@ export function SiteDetailsPage() {
                 <StatusBadge kind="income" status={row.status} />
               </div>
             )}
-            onRowClick={(row) => {
-              window.location.href = `/admin/income/${row.id}`;
-            }}
+            onRowClick={(row) => navigate(withReturnTo(`/admin/income/${row.id}`, `/admin/sites/${id}`))}
             loading={incomeQuery.isPending}
             error={incomeQuery.error}
             onRetry={() => void incomeQuery.refetch()}

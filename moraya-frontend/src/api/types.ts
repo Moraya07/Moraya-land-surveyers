@@ -310,13 +310,26 @@ export interface InvoiceDto extends InvoiceListItem {
   visitDates: string[];
 }
 
+export interface SiteVisit {
+  date: string;
+  /** Employee work entries recorded for the site on this day. */
+  entries: number;
+  verifiedEntries: number;
+}
+
 export interface VisitSuggestion {
   siteId: string;
-  from: string;
-  to: string;
+  from: string | null;
+  to: string | null;
+  /** Visit days to pre-load: every visit not already on a live invoice. */
   visitDates: string[];
   quantity: number;
   suggestedRatePaise: number | null;
+  visits: SiteVisit[];
+  /** Work entries behind the pre-loaded visit days. */
+  entryCount: number;
+  /** Visit days skipped because another live invoice already bills them. */
+  alreadyBilledDates: string[];
 }
 
 export interface PaymentDto {

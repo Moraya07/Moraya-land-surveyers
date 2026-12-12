@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "build": "echo no build step",
     "deploy": "wrangler deploy --env production",
     "deploy:test": "wrangler deploy --env test",
     "test": "vitest run",

@@ -2,7 +2,9 @@ import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { FileSpreadsheet } from 'lucide-react';
 import { api } from '../../../api/client';
+import { useAuth } from '../../../api/session';
 import type { InvoiceListItem, InvoiceStatus, ListMeta, SiteDto } from '../../../api/types';
 import { useT } from '../../../i18n';
 import { useQueryParams } from '../../../lib/useQueryParams';
@@ -20,6 +22,8 @@ import { Select } from '../../../components/ui/fields/Select';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { TextInput } from '../../../components/ui/fields/TextInput';
 import { Button } from '../../../components/ui/Button';
+import { ActionMenu } from '../../../components/ui/ActionMenu';
+import { useInvoiceExcel } from '../../../components/doc/useInvoiceExcel';
 
 const defaults = { q: '', status: '', clientName: '', siteId: '', from: '', to: '', sort: 'invoiceDate:desc', page: '1' };
 const PAGE_SIZE = 25;
@@ -28,6 +32,9 @@ type InvoiceMeta = Omit<ListMeta, 'totals'> & { totals?: { totalPaise?: number; 
 export function InvoicesPage() {
   const { t } = useT();
   const navigate = useNavigate();
+  const { can } = useAuth();
+  const excel = useInvoiceExcel();
+  const canManage = can('billing_management');
   const [params, setParams] = useQueryParams(defaults);
   const search = useDebounced(params.q, 300);
   const [siteSearch, setSiteSearch] = useState('');
@@ -64,6 +71,20 @@ export function InvoicesPage() {
   const rows = result.data?.data ?? [];
   const meta = result.data?.meta as InvoiceMeta | undefined;
 
+  // The menu sits inside a clickable row, so its clicks must not open the invoice.
+  function rowMenu(row: InvoiceListItem) {
+    if (!canManage) return null;
+    return (
+      <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+        <ActionMenu items={[{
+          label: excel.busyId === row.id ? `${t('doc.downloadExcel')}…` : t('doc.downloadExcel'),
+          icon: <FileSpreadsheet size={16} />,
+          onClick: () => { if (excel.busyId !== row.id) void excel.download(row.id); },
+        }]} />
+      </div>
+    );
+  }
+
   const columns = useMemo(() => [
     { key: 'invoiceNo', header: t('invoices.invoiceNo'), render: (row: InvoiceListItem) => <span className={row.status === 'CANCELLED' ? 'opacity-60' : ''}>{row.invoiceNo ?? <span className="text-muted">{t('invoices.draft')}</span>}</span> },
     { key: 'date', header: t('common.date'), render: (row: InvoiceListItem) => <span className={row.status === 'CANCELLED' ? 'opacity-60' : ''}><DateText value={row.invoiceDate} /></span> },
@@ -73,7 +94,8 @@ export function InvoicesPage() {
     { key: 'paid', header: t('invoices.paid'), align: 'right' as const, render: (row: InvoiceListItem) => <span className={row.status === 'CANCELLED' ? 'opacity-60' : ''}><Money paise={row.paidPaise} /></span> },
     { key: 'outstanding', header: t('invoices.outstanding'), align: 'right' as const, render: (row: InvoiceListItem) => <span className={row.status === 'CANCELLED' ? 'opacity-60' : ''}><Money paise={row.outstandingPaise} tone={row.outstandingPaise > 0 ? 'bad' : 'ok'} /></span> },
     { key: 'status', header: t('common.status'), render: (row: InvoiceListItem) => <span className={row.status === 'CANCELLED' ? 'opacity-60' : ''}><StatusBadge kind="invoice" status={row.status} /></span> },
-  ], [t]);
+    { key: 'actions', header: t('common.actions'), minWidth: 70, align: 'right' as const, render: (row: InvoiceListItem) => rowMenu(row) },
+  ], [t, excel.busyId, canManage]);
 
   return (
     <div className="space-y-5">
@@ -120,7 +142,7 @@ export function InvoicesPage() {
         onRetry={() => void result.refetch()}
         empty={{ title: t('invoices.empty') }}
         renderCard={(row) => <div className={`space-y-3 ${row.status === 'CANCELLED' ? 'opacity-60' : ''}`}>
-          <div className="flex items-start justify-between gap-3"><div><strong>{row.invoiceNo ?? <span className="text-muted">{t('invoices.draft')}</span>}</strong><div className="mt-1 text-xs text-muted">{row.clientName} · {row.site.name}</div></div><StatusBadge kind="invoice" status={row.status} /></div>
+          <div className="flex items-start justify-between gap-3"><div><strong>{row.invoiceNo ?? <span className="text-muted">{t('invoices.draft')}</span>}</strong><div className="mt-1 text-xs text-muted">{row.clientName} · {row.site.name}</div></div><div className="flex items-center gap-1"><StatusBadge kind="invoice" status={row.status} />{rowMenu(row)}</div></div>
           <DateText value={row.invoiceDate} />
           <div className="grid grid-cols-3 gap-2 text-xs">
             <div><span className="block text-muted">{t('invoices.total')}</span><Money paise={row.totalPaise} /></div>

@@ -3,14 +3,18 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../../types/env';
 
 import { ok, list } from '../../lib/response';
-import { parseQuery, parseBody } from '../../lib/validate';
+import { parseQuery, parseBody, parseParam } from '../../lib/validate';
 import { buildPageMeta } from '../../lib/pagination';
 import { requirePermission } from '../../middleware/rbac';
 
 import {
+  adminEditWorkSchema,
   bulkApproveSchema,
+  verificationEntryIdSchema,
   verificationQueueQuerySchema,
 } from './schemas';
+
+import { editPendingWorkEntry } from './editService';
 
 import {
   bulkApproveWorkEntries,
@@ -60,6 +64,26 @@ verificationRoutes.post(
       c.var.db,
       c.var.auth,
       body.ids,
+    );
+
+    return ok(c, result);
+  },
+);
+
+// PATCH /api/verification/:id/edit
+// Admin fixes a pending entry; it stays pending until approved.
+verificationRoutes.patch(
+  '/:id/edit',
+  requirePermission('verification'),
+  async (c) => {
+    const id = parseParam(c, 'id', verificationEntryIdSchema);
+    const body = await parseBody(c, adminEditWorkSchema);
+
+    const result = await editPendingWorkEntry(
+      c.var.db,
+      c.var.auth,
+      id,
+      body,
     );
 
     return ok(c, result);

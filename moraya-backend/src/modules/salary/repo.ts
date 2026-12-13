@@ -2,7 +2,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SalaryStatus } from '../../types/env';
 import { AppError, fromSupabaseError } from '../../lib/errors';
+import { todayIST } from '../../lib/dates';
 import type { SalaryListQuery } from './schemas';
+import { buildSalarySummary, type SalarySummary, type SummaryRow } from './summary';
 
 export interface SalaryDto {
   id: string;
@@ -35,6 +37,8 @@ export interface SalaryListResult {
   rows: SalaryDto[];
   total: number;
   totals: SalaryTotals;
+  /** Overall and Monthly Total / Paid / Pending for the cards (U7). */
+  summary: SalarySummary;
   totalsApproximate: boolean;
 }
 
@@ -214,13 +218,13 @@ export async function listSalaryRows(
     totalsQuery = totalsQuery.lte('period_month', query.toMonth);
   }
 
+  let nameIds: string[] | null = null;
+
   if (query.q) {
     const search = `%${escapeLike(query.q)}%`;
+    nameIds = await findEmployeeIdsByName(db, search);
     listQuery = listQuery.ilike('employee.name', search);
-    totalsQuery = totalsQuery.in(
-      'employee_id',
-      await findEmployeeIdsByName(db, search),
-    );
+    totalsQuery = totalsQuery.in('employee_id', nameIds);
   }
 
   listQuery = listQuery
@@ -232,9 +236,10 @@ export async function listSalaryRows(
     .neq('status', 'CANCELLED')
     .range(0, 4999);
 
-  const [listResult, totalsResult] = await Promise.all([
+  const [listResult, totalsResult, summaryRows] = await Promise.all([
     listQuery,
     totalsQuery,
+    readSummaryRows(db, query, nameIds),
   ]);
 
   if (listResult.error) {
@@ -270,8 +275,50 @@ export async function listSalaryRows(
       paidPaise,
       pendingPaise,
     },
-    totalsApproximate: (totalsResult.count ?? 0) > 5000,
+    summary: buildSalarySummary(
+      summaryRows.rows,
+      query,
+      todayIST().slice(0, 7),
+    ),
+    totalsApproximate:
+      (totalsResult.count ?? 0) > 5000 || summaryRows.approximate,
   };
+}
+
+/** Rows read at most for the Overall / Monthly cards. */
+const SUMMARY_ROW_CAP = 5000;
+
+/**
+ * Every non-cancelled record that matches the employee, status and search
+ * filters. The month filters are left out on purpose: the cards need all
+ * months to give the Overall figure and the Monthly figure from one read.
+ */
+async function readSummaryRows(
+  db: SupabaseClient,
+  query: SalaryListQuery,
+  nameIds: string[] | null,
+): Promise<{ rows: SummaryRow[]; approximate: boolean }> {
+  const rows: SummaryRow[] = [];
+
+  for (let from = 0; from < SUMMARY_ROW_CAP; from += 1000) {
+    let builder = db
+      .from('salary_records')
+      .select('period_month,amount_paise,paid_amount_paise')
+      .neq('status', 'CANCELLED');
+
+    if (query.employeeId) builder = builder.eq('employee_id', query.employeeId);
+    if (query.status) builder = builder.eq('status', query.status);
+    if (nameIds) builder = builder.in('employee_id', nameIds);
+
+    const { data, error } = await builder.order('id').range(from, from + 999);
+    if (error) throw fromSupabaseError(error);
+
+    const page = (data ?? []) as unknown as SummaryRow[];
+    rows.push(...page);
+    if (page.length < 1000) return { rows, approximate: false };
+  }
+
+  return { rows, approximate: true };
 }
 
 async function findEmployeeIdsByName(

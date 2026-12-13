@@ -4,6 +4,7 @@ import { getAdminClient } from '../../lib/supabase';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { nextEmployeeCode } from '../../lib/employeeCode';
+import { joiningUpdateError } from '../../lib/joiningDate';
 import {
   encryptAadhaar,
   decryptAadhaar,
@@ -28,6 +29,7 @@ import {
   listEmployeeHistory,
   mapEmployee,
 } from './repo';
+import { closeSalaryMonths, restartSalaryMonths } from '../salary/fixedSalary';
 import type {
   CreateEmployeeInput,
   EmployeeListQuery,
@@ -100,8 +102,11 @@ export async function getEmployees(
   };
 }
 
-export async function getEmployeeLookup(db: SupabaseClient) {
-  return lookupEmployees(db);
+export async function getEmployeeLookup(
+  db: SupabaseClient,
+  role?: 'MAIN_ADMIN' | 'SUB_ADMIN' | 'WORKER',
+) {
+  return lookupEmployees(db, role ? { role } : {});
 }
 
 export async function getEmployee(
@@ -252,6 +257,15 @@ export async function editEmployee(
   const existing = await findEmployeeById(db, employeeId);
 
   assertCanManageEmployee(auth, { role: existing.role });
+
+  const joiningError = joiningUpdateError(input, {
+    dateOfBirth: existing.date_of_birth,
+    dateOfJoining: existing.date_of_joining,
+  });
+
+  if (joiningError) {
+    throw AppError.validation({ dateOfJoining: [joiningError] });
+  }
 
   const aadhaarHash = input.aadhaar !== undefined
     ? await hashAadhaar(env, input.aadhaar)
@@ -436,6 +450,11 @@ export async function changeEmployeeStatus(
       ? 'REVOKED'
       : 'ACTIVE';
 
+  // Salary months earned while active are created before the status changes.
+  if (employee.status === 'ACTIVE') {
+    await closeSalaryMonths(db, employeeId);
+  }
+
   const admin = getAdminClient(env);
   const banDuration = action === 'reactivate' ? 'none' : '876000h';
 
@@ -461,6 +480,10 @@ export async function changeEmployeeStatus(
     });
 
     throw error;
+  }
+
+  if (action === 'reactivate') {
+    await restartSalaryMonths(db, employeeId);
   }
 
   const actionMap = {

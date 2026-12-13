@@ -8,6 +8,8 @@ const doc = {
   'doc.openEmailApp': 'ईमेल अॅप उघडा',
   'doc.downloadPdf': 'PDF डाउनलोड करा',
   'doc.sharePdf': 'PDF शेअर करा',
+  'doc.downloadExcel': 'Excel डाउनलोड करा',
+  'doc.excelDownloaded': 'Excel फाइल डाउनलोड झाली.',
   'doc.shareTitle': 'Moraya दस्तऐवज',
   'doc.shareUnavailable': 'या डिव्हाइसवर फाइल शेअर करता येत नाही. त्याऐवजी PDF डाउनलोड करा.',
   'doc.noRecords': 'या कालावधीसाठी नोंदी नाहीत.',

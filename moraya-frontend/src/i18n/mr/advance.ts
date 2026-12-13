@@ -19,6 +19,10 @@ const dictionary = {
   'advance.salaryTotal': 'एकूण पगार',
   'advance.monthlyEmpty': 'पगार किंवा अ‍ॅडव्हान्स आढळला नाही.',
   'advance.partial': 'नोंदी खूप आहेत. महिने कमी करा किंवा कर्मचारी निवडा.',
+  'advance.colSalaryTotal': 'एकूण पगार',
+  'advance.colAdvanceTotal': 'एकूण अ‍ॅडव्हान्स',
+  'advance.payingBalance': 'देय शिल्लक',
+  'advance.monthTotal': 'एकूण',
 };
 
 export default dictionary;

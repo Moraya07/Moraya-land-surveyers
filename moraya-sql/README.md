@@ -10,7 +10,7 @@ change `'NO'` to `'YES'` inside the file. Skip it on a brand-new empty project.
 
 ## How to run
 Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in this order**
-(or run `moraya_full_schema.sql` once, which is files 01-13 plus 15-18 joined together; file 14 (seed admin) and 99 (verify) are still run on their own):
+(or run `moraya_full_schema.sql` once, which is files 01-13 plus 15-21 joined together; file 14 (seed admin) and 99 (verify) are still run on their own):
 
 | # | File | What it does |
 |---|------|--------------|
@@ -34,6 +34,12 @@ Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in 
 | 18 | 18_company_signature.sql | Adds the `signature` settings key and the private Storage bucket `company-assets` for the signature image. Run after 09 (already included in `moraya_full_schema.sql`). Same file as `moraya-backend/supabase/migrations/20261214000000_company_signature.sql` |
 | 19 | 19_admin_self_review.sql | Removes the "cannot review your own submission" check from `transition_work_entry()` (admins may approve their own entries). Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261215000000_admin_self_review.sql` |
 | 20 | 20_visit_rate_income.sql | Adds `site_income.work_entry_id` (+ unique index) so a submitted work entry can create a PENDING income for the site's visit rate. Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261216000000_visit_rate_income.sql` |
+| 21 | 21_fix_unapproved_visit_income.sql | **Manual one-time data fix** (update U1): cancels PENDING visit-income rows of work entries that are not approved yet. Has a SELECT to review first, then the UPDATE. Data only, so it is not a migration and not in `moraya_full_schema.sql` |
+| 21 | 21_work_entry_admin_edit.sql | Adds `work_entries.edited_by` and `edited_at` (who edited a pending entry in Approvals, and when). Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261217000001_work_entry_admin_edit.sql` |
+| 22 | 22_employee_order_columns.sql | Update U2: adds generated columns `employees.role_rank` and `employee_code_num` so Employees / Users / pickers sort Main Admin, Sub Admins, Workers, then by Emp ID number, with correct paging. Safe on existing data. Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261217000000_employee_order_columns.sql` |
+| 23 | 23_employee_fixed_salary.sql | Update U6: adds `employees.monthly_salary_paise`, `salary_from_month` and `salary_records.is_auto` (fixed salary repeated each month). Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261218000000_employee_fixed_salary.sql` |
+| 24 | 24_backfill_fixed_salary.sql | **Optional manual data fill** (update U6): copies each employee's latest salary into the fixed salary. SELECT first, then UPDATE. Not a migration |
+| 25 | 25_check_joining_after_18.sql | **Read-only check** (update U9): lists employees whose joining date is before their 18th birthday (old data, not changed). Optional commented constraint for new rows only. Not a migration |
 | 14 | 14_seed_main_admin.sql | **Edit first**, then run once: creates the first Main Admin |
 | 99 | 99_verify.sql | Optional check: expect 16 tables, 6 functions, RLS on 16 |
 

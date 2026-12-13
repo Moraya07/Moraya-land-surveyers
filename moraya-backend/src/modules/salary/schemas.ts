@@ -101,6 +101,10 @@ export const updateSalaryBodySchema = z.object({
   },
 );
 
+export const fixedSalaryBodySchema = z.object({
+  monthlySalaryPaise: paiseNonNegSchema,
+}).strict();
+
 export const cancelSalaryBodySchema = z.object({
   reason: z.string().trim().min(5).max(300),
 }).strict();

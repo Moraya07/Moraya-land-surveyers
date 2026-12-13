@@ -130,6 +130,12 @@ const WorkEntryDetailsPage = lazy(() =>
   })),
 );
 
+const AdminEditWorkEntryPage = lazy(() =>
+  import('./pages/admin/work/AdminEditWorkEntryPage').then((m) => ({
+    default: m.AdminEditWorkEntryPage,
+  })),
+);
+
 const ApprovalsPage = lazy(() =>
   import('./pages/admin/work/ApprovalsPage').then((m) => ({
     default: m.ApprovalsPage,
@@ -521,6 +527,15 @@ export function AppRoutes() {
               element={
                 <RequirePermission any={['work_expense_view', 'verification']}>
                   <Page><WorkEntryDetailsPage /></Page>
+                </RequirePermission>
+              }
+            />
+
+            <Route
+              path="work/:id/edit"
+              element={
+                <RequirePermission any={['verification']}>
+                  <Page><AdminEditWorkEntryPage /></Page>
                 </RequirePermission>
               }
             />

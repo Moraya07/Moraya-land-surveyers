@@ -7,15 +7,19 @@ import { nextDocNo } from './repo';
 /**
  * Visit rate -> pending site income.
  *
- * When a work entry is submitted for a site that has a visit rate
+ * When an admin APPROVES a work entry for a site that has a visit rate
  * (`sites.default_rate_paise`), one PENDING site-income record is created for
  * that rate. The admin marks it received on the Income page. One live income
  * per work entry (unique index on `site_income.work_entry_id`).
  *
- * - Submitted again after "changes requested": the same income is kept and,
- *   while it is still PENDING, follows the entry's current site, date and rate.
+ * Nothing is created when a worker submits or resubmits: a pending entry has
+ * no effect on the site's income, visits or expense.
+ *
+ * - Called again for the same entry: the same income is kept and, while it is
+ *   still PENDING, follows the entry's current site, date and rate.
  * - Once the admin has received (even part of) it, it is never touched again.
- * - Cancelled / rejected entry: a PENDING income is cancelled with it.
+ * - Cancelled / rejected / reverted entry: a PENDING income is cancelled with
+ *   it (received money is never touched).
  */
 
 export interface VisitWork {
@@ -164,15 +168,21 @@ export async function cancelVisitIncome(
   if (error) throw fromSupabaseError(error);
 }
 
-/** Removes an income made for an entry that is being deleted (failed create). */
-export async function deleteVisitIncome(
+/**
+ * Undo for an income made a moment ago when the approval that needed it
+ * failed. Removes only that row, and only while it is untouched (PENDING, no
+ * money received).
+ */
+export async function deleteCreatedVisitIncome(
   db: SupabaseClient,
-  workEntryId: string,
+  incomeId: string,
 ): Promise<void> {
   const { error } = await db
     .from('site_income')
     .delete()
-    .eq('work_entry_id', workEntryId);
+    .eq('id', incomeId)
+    .eq('status', 'PENDING')
+    .eq('received_paise', 0);
 
   if (error) throw fromSupabaseError(error);
 }

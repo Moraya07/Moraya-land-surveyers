@@ -17,12 +17,16 @@ import { useT } from '../../../i18n';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
+import {
+  designationLabel,
+  showsDesignation,
+} from '../../../lib/employeeDesignation';
 
 const DEFAULT_PARAMS = {
   q: '',
   status: 'all',
   role: 'all',
-  sort: 'srNo:asc',
+  sort: 'default',
   page: '1',
 };
 
@@ -41,6 +45,7 @@ const ROLE_VALUES: Role[] = [
 ];
 
 const SORT_VALUES = [
+  'default',
   'srNo:asc',
   'name:asc',
   'dateOfJoining:desc',
@@ -72,7 +77,7 @@ export function EmployeesPage() {
 
   const status = isStatus(params.status) ? params.status : 'all';
   const role = isRole(params.role) ? params.role : 'all';
-  const sort = isSort(params.sort) ? params.sort : 'srNo:asc';
+  const sort = isSort(params.sort) ? params.sort : 'default';
   const page = validPage(params.page);
 
   const requestParams = useMemo(() => ({
@@ -94,7 +99,7 @@ export function EmployeesPage() {
   const meta: ListMeta | undefined = employeesQuery.data?.meta;
 
   const hasActiveFilters = Boolean(
-    params.q.trim() || status !== 'all' || role !== 'all' || sort !== 'srNo:asc',
+    params.q.trim() || status !== 'all' || role !== 'all' || sort !== 'default',
   );
 
   const statusOptions = [
@@ -112,6 +117,7 @@ export function EmployeesPage() {
   ];
 
   const sortOptions = [
+    { value: 'default', label: t('employees.sortDefault') },
     { value: 'srNo:asc', label: t('employees.sortSerial') },
     { value: 'name:asc', label: t('employees.sortName') },
     { value: 'dateOfJoining:desc', label: t('employees.sortNewest') },
@@ -133,7 +139,11 @@ export function EmployeesPage() {
       render: (employee) => (
         <div className="min-w-0">
           <p className="font-medium text-ink">{employee.name}</p>
-          <p className="mt-0.5 text-xs text-muted">{employee.designation}</p>
+          {!showsDesignation(employee.role) && (
+            <p className="mt-0.5 text-xs text-muted">
+              {designationLabel(employee.designation)}
+            </p>
+          )}
         </div>
       ),
     },
@@ -150,11 +160,16 @@ export function EmployeesPage() {
       render: (employee) => <DateText value={employee.dateOfJoining} />,
     },
     {
-      key: 'role',
-      header: t('common.role'),
-      render: (employee) => (
-        <StatusBadge kind="role" status={employee.role} />
-      ),
+      key: 'designation',
+      header: t('employees.designation'),
+      render: (employee) =>
+        showsDesignation(employee.role) ? (
+          <span className="text-ink">
+            {designationLabel(employee.designation)}
+          </span>
+        ) : (
+          <StatusBadge kind="role" status={employee.role} />
+        ),
     },
     {
       key: 'status',
@@ -255,7 +270,9 @@ export function EmployeesPage() {
                 {employee.name}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {formatEmployeeCode(employee.employeeCode)} · {employee.designation}
+                {showsDesignation(employee.role)
+                  ? formatEmployeeCode(employee.employeeCode)
+                  : `${formatEmployeeCode(employee.employeeCode)} · ${designationLabel(employee.designation)}`}
               </p>
               <p className="mt-1 break-all text-xs text-muted">
                 {employee.email}
@@ -264,7 +281,15 @@ export function EmployeesPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
-                <StatusBadge kind="role" status={employee.role} />
+                {showsDesignation(employee.role) ? (
+                  <span className="inline-flex max-w-full items-center rounded-full bg-neutral-soft px-2.5 py-1 text-xs font-medium leading-4 text-muted">
+                    <span className="truncate">
+                      {designationLabel(employee.designation)}
+                    </span>
+                  </span>
+                ) : (
+                  <StatusBadge kind="role" status={employee.role} />
+                )}
                 <StatusBadge kind="employee" status={employee.status} />
               </div>
               <span className="text-xs text-muted">

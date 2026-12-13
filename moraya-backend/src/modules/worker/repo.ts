@@ -240,7 +240,7 @@ export async function getActiveSite(db: SupabaseClient, id: string): Promise<Rec
 }
 
 export async function getEmployee(db: SupabaseClient, id: string): Promise<RecordValue | null> {
-  const { data, error } = await db.from('employees').select('id,name,employee_code,status').eq('id', id).maybeSingle();
+  const { data, error } = await db.from('employees').select('id,name,employee_code,status,role').eq('id', id).maybeSingle();
   if (error) throw fromSupabaseError(error);
   return data ? record(data) : null;
 }

@@ -16,6 +16,8 @@ function respond(call: FakeCall): FakeResult | void {
         status: 'PENDING_VERIFICATION',
         surveyor_id: ME,
         created_by: ME,
+        site_id: '11111111-1111-4111-8111-111111111111',
+        work_date: '2026-01-10',
         surveyor: { name: 'Me' },
         site: { name: 'Site A' },
       },

@@ -4,6 +4,8 @@ import { cn } from '../../lib/cn';
 export interface SummaryItem {
   label: string;
   value: ReactNode;
+  /** Small muted line under the value, for a second figure. */
+  sub?: ReactNode;
   tone?: 'default' | 'ok' | 'warn' | 'bad' | 'muted';
 }
 
@@ -42,6 +44,11 @@ export function SummaryStrip({ items, className }: SummaryStripProps) {
           >
             {item.value}
           </div>
+          {item.sub != null && (
+            <div className="mt-1 break-words text-xs font-normal text-muted">
+              {item.sub}
+            </div>
+          )}
         </div>
       ))}
     </div>

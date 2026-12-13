@@ -24,6 +24,8 @@ export interface ReviewEntry {
   createdBy: string | null;
   surveyorName: string;
   siteName: string;
+  siteId: string;
+  workDate: string;
 }
 
 function asRecord(value: unknown): DbRecord {
@@ -114,6 +116,9 @@ export interface WorkEntryListItem {
   submittedAt: string | null;
   verifiedAt: string | null;
   createdAt: string;
+  /** Set when an admin edited the entry in Approvals (last edit). */
+  editedBy: { id: string; name: string } | null;
+  editedAt: string | null;
 }
 
 export interface WorkEntryVersion {
@@ -177,6 +182,16 @@ function mapExpense(value: unknown): WorkEntryListItem['expense'] {
   };
 }
 
+function mapEditor(value: unknown): { id: string; name: string } | null {
+  const editor = asRelation(value);
+
+  if (!editor || typeof editor.id !== 'string' || typeof editor.name !== 'string') {
+    return null;
+  }
+
+  return { id: editor.id, name: editor.name };
+}
+
 /**
  * Maps one work_entries row and its PostgREST embeds
  * into the documented WorkEntryListItem response shape.
@@ -225,6 +240,8 @@ export function mapWorkEntryRow(value: unknown): WorkEntryListItem {
     submittedAt: nullableString(row, 'submitted_at'),
     verifiedAt: nullableString(row, 'verified_at'),
     createdAt: requiredString(row, 'created_at'),
+    editedBy: mapEditor(row.edited_by_emp),
+    editedAt: nullableString(row, 'edited_at'),
   };
 }
 
@@ -284,7 +301,7 @@ export function mapWorkEntryVersion(
 }
 
 const WORK_ENTRY_SELECT =
-  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status)';
+  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status), edited_by_emp:employees!edited_by(id,name)';
 
 async function fetchWorkEntryRow(
   db: SupabaseClient,
@@ -378,7 +395,7 @@ export async function getWorkEntryDetail(
 }
 
 const VERIFICATION_SELECT =
-  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status)';
+  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status), edited_by_emp:employees!edited_by(id,name)';
 
 export async function listPendingVerificationRows(
   db: SupabaseClient,
@@ -437,7 +454,7 @@ export async function getReviewEntryById(
   const { data, error } = await db
     .from('work_entries')
     .select(
-      'id,entry_no,status,surveyor_id,created_by,surveyor:employees!surveyor_id(name),site:sites!site_id(name)',
+      'id,entry_no,status,surveyor_id,created_by,site_id,work_date,surveyor:employees!surveyor_id(name),site:sites!site_id(name)',
     )
     .eq('id', id)
     .maybeSingle();
@@ -466,6 +483,8 @@ export async function getReviewEntryById(
     createdBy: nullableString(row, 'created_by'),
     surveyorName: requiredString(surveyor, 'name'),
     siteName: requiredString(site, 'name'),
+    siteId: requiredString(row, 'site_id'),
+    workDate: requiredString(row, 'work_date'),
   };
 }
 
@@ -487,5 +506,51 @@ export async function transitionWorkEntry(
 
   if (error) {
     throw fromSupabaseError(error);
+  }
+}
+
+/** The raw work_entries row an admin edit starts from. */
+export async function getEditableWorkRow(
+  db: SupabaseClient,
+  id: string,
+): Promise<DbRecord | null> {
+  const { data, error } = await db
+    .from('work_entries')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  return data ? asRecord(data) : null;
+}
+
+/**
+ * Saves an admin edit. The status guard means an entry that was approved or
+ * rejected a moment ago is not changed by a late edit.
+ */
+export async function updatePendingWorkRow(
+  db: SupabaseClient,
+  id: string,
+  fields: Record<string, unknown>,
+): Promise<void> {
+  const { data, error } = await db
+    .from('work_entries')
+    .update(fields)
+    .eq('id', id)
+    .eq('status', 'PENDING_VERIFICATION')
+    .select('id');
+
+  if (error) {
+    throw fromSupabaseError(error);
+  }
+
+  if (!Array.isArray(data) || data.length === 0) {
+    throw AppError.conflict(
+      'Only pending work entries can be edited.',
+      'INVALID_STATE',
+    );
   }
 }

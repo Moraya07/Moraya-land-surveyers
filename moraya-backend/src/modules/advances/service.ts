@@ -143,9 +143,25 @@ export interface MonthlyTotalRow {
   month: string;
   salaryTotalPaise: number;
   advanceTotalPaise: number;
+  /** Calculated, never stored. Negative when the advance is more than the salary. */
+  payingBalancePaise: number;
 }
 
-/** Per employee per month. Salary and advance are never added together. */
+export interface MonthlyGrandTotals {
+  salaryTotalPaise: number;
+  advanceTotalPaise: number;
+  payingBalancePaise: number;
+}
+
+/** Paying balance = salary total - advance total. It can be negative. */
+export function payingBalance(salaryTotalPaise: number, advanceTotalPaise: number): number {
+  return salaryTotalPaise - advanceTotalPaise;
+}
+
+/**
+ * Per employee per month. Salary and advance are stored and added up
+ * separately; the paying balance is only worked out here, for the answer.
+ */
 export async function getMonthlyTotals(db: SupabaseClient, query: AdvanceListQuery) {
   const { salary, advances, approximate } = await getMonthlyRows(db, query);
   const groups = new Map<string, MonthlyTotalRow>();
@@ -154,7 +170,7 @@ export async function getMonthlyTotals(db: SupabaseClient, query: AdvanceListQue
     const key = `${month}|${employee.id}`;
     let row = groups.get(key);
     if (!row) {
-      row = { employee, month, salaryTotalPaise: 0, advanceTotalPaise: 0 };
+      row = { employee, month, salaryTotalPaise: 0, advanceTotalPaise: 0, payingBalancePaise: 0 };
       groups.set(key, row);
     }
     return row;
@@ -179,9 +195,19 @@ export async function getMonthlyTotals(db: SupabaseClient, query: AdvanceListQue
   );
   const from = (query.page - 1) * query.pageSize;
 
+  // Totals cover every matching row, not just the page that is returned.
+  const totals: MonthlyGrandTotals = { salaryTotalPaise: 0, advanceTotalPaise: 0, payingBalancePaise: 0 };
+  for (const row of rows) {
+    row.payingBalancePaise = payingBalance(row.salaryTotalPaise, row.advanceTotalPaise);
+    totals.salaryTotalPaise += row.salaryTotalPaise;
+    totals.advanceTotalPaise += row.advanceTotalPaise;
+  }
+  totals.payingBalancePaise = payingBalance(totals.salaryTotalPaise, totals.advanceTotalPaise);
+
   return {
     rows: rows.slice(from, from + query.pageSize),
     total: rows.length,
+    totals,
     totalsApproximate: approximate,
   };
 }

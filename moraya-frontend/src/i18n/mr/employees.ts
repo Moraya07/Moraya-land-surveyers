@@ -1,10 +1,12 @@
 const employees = {
   'employees.title': 'कर्मचारी',
   'employees.add': 'कर्मचारी जोडा',
-  'employees.searchPlaceholder': 'नाव, कर्मचारी क्रमांक किंवा ईमेल शोधा',
+  'employees.searchPlaceholder': 'नाव, कर्मचारी क्रमांक, ईमेल किंवा पद शोधा',
+  'employees.designation': 'पद',
   'employees.id': 'कर्मचारी क्रमांक',
   'employees.joined': 'रुजू तारीख',
   'employees.sortLabel': 'कर्मचारी क्रमवारी',
+  'employees.sortDefault': 'आधी प्रशासक, आयडीनुसार',
   'employees.sortSerial': 'अनुक्रमांक',
   'employees.sortName': 'नाव अ–ज्ञ',
   'employees.sortNewest': 'नवीन रुजू झालेले',

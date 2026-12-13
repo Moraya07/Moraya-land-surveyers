@@ -20,10 +20,11 @@ import {
   renderReportPdf,
   type InvoicePrintData,
 } from './pdf';
+import { renderInvoiceXlsx } from './invoiceXlsx';
 import { renderReportXlsx } from './xlsx';
 
 const reportFormatSchema = z.enum(['pdf', 'xlsx']);
-const invoiceFormatSchema = z.literal('pdf');
+const invoiceFormatSchema = z.enum(['pdf', 'xlsx']);
 
 /**
  * digital = the saved company signature is printed on the signature line.
@@ -134,12 +135,12 @@ function parseSignatureMode(value: string | undefined): SignatureMode {
   return parsed.data;
 }
 
-function parseInvoiceFormat(value: string | undefined): 'pdf' {
+function parseInvoiceFormat(value: string | undefined): 'pdf' | 'xlsx' {
   const parsed = invoiceFormatSchema.safeParse(value);
 
   if (!parsed.success) {
     throw AppError.validation({
-      format: ['Invoice export format must be pdf.'],
+      format: ['Invoice export format must be pdf or xlsx.'],
     });
   }
 
@@ -361,13 +362,10 @@ exportRoutes.get(
           : null,
       );
 
-      if (format !== 'pdf') {
-        throw AppError.validation({
-          format: ['Invoice export format must be pdf.'],
-        });
-      }
-
-      bytes = await renderInvoicePdf(data);
+      bytes =
+        format === 'xlsx'
+          ? renderInvoiceXlsx(data)
+          : await renderInvoicePdf(data);
     } catch (error) {
       if (error instanceof AppError) {
         throw error;
@@ -380,11 +378,22 @@ exportRoutes.get(
       ? row.invoice_no.replace(/\//g, '-')
       : `draft-${row.id}`;
 
+    const responseBytes = new Uint8Array(bytes);
+
+    if (format === 'xlsx') {
+      return c.body(
+        responseBytes,
+        200,
+        attachmentHeaders(
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          safeFilename(`INVOICE-${invoiceFilename}.xlsx`),
+        ),
+      );
+    }
+
     const filename = safeFilename(
       `moraya-invoice-${invoiceFilename}.pdf`,
     );
-
-    const responseBytes = new Uint8Array(bytes);
 
     return c.body(
       responseBytes,

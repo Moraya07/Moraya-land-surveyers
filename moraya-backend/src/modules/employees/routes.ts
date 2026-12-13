@@ -14,6 +14,7 @@ import {
 import {
   createEmployeeSchema,
   employeeListQuerySchema,
+  employeeLookupQuerySchema,
   employeeReasonSchema,
   reactivateEmployeeSchema,
   resetEmployeePasswordSchema,
@@ -43,11 +44,17 @@ export const employeesRoutes = new Hono<AppEnv>();
 
 // GET /api/employees/lookup
 // Any authenticated user can access this endpoint.
+// Optional ?role=WORKER keeps only that role (used by the assistant picker).
 employeesRoutes.get(
   '/lookup',
   requireAuth,
   async (c) => {
-    const result = await getEmployeeLookup(c.var.db);
+    const query = parseQuery(
+      c,
+      employeeLookupQuerySchema,
+    ) as z.output<typeof employeeLookupQuerySchema>;
+
+    const result = await getEmployeeLookup(c.var.db, query.role);
 
     return ok(c, result);
   },

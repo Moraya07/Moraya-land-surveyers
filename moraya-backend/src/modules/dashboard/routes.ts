@@ -8,6 +8,7 @@ import {
   getAdminDashboard,
   getWorkerDashboard,
 } from './service';
+import { ensureSalaryRecordsSafely } from '../salary/fixedSalary';
 
 export const dashboardRoutes = new Hono<AppEnv>();
 
@@ -20,6 +21,7 @@ dashboardRoutes.get(
       adminDashboardQuerySchema,
     );
 
+    await ensureSalaryRecordsSafely(c.var.db);
     const data = await getAdminDashboard(
       c.var.db,
       c.var.auth,
@@ -34,6 +36,7 @@ dashboardRoutes.get(
 dashboardRoutes.get(
   '/worker/dashboard',
   async (c) => {
+    await ensureSalaryRecordsSafely(c.var.db, { employeeId: c.var.auth.employeeId });
     const data = await getWorkerDashboard(
       c.var.db,
       c.var.auth,

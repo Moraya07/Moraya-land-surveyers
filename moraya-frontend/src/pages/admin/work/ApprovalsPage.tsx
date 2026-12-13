@@ -2,7 +2,7 @@ import { categoryText } from '../../../lib/categories';
 import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { api } from '../../../api/client';
 import { invalidate } from '../../../api/invalidate';
@@ -25,6 +25,8 @@ import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { ReasonDialog } from '../../../components/ui/ReasonDialog';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
+import { withReturnTo } from '../../../lib/returnTo';
+import { useAuth } from '../../../api/session';
 
 const PAGE_SIZE = 25;
 const DEFAULT_PARAMS = { siteId: '', employeeId: '', from: '', to: '', page: '1' };
@@ -55,6 +57,8 @@ function safePage(value: string): number {
 export function ApprovalsPage() {
   const { t } = useT();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -271,6 +275,24 @@ export function ApprovalsPage() {
           {t('approvals.view')}
         </Button>
 
+        {can('verification') && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              navigate(
+                withReturnTo(
+                  `/admin/work/${entry.id}/edit`,
+                  // Back to this list with the same filters and page.
+                  `${location.pathname}${location.search}`,
+                ),
+              )
+            }
+          >
+            {t('approvals.edit')}
+          </Button>
+        )}
+
         <Button
           size="sm"
           disabled={!entry.canVerify}
@@ -328,6 +350,11 @@ export function ApprovalsPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 {!entry.canVerify && ownBadge}
+                {entry.editedBy && (
+                  <span className="inline-flex rounded-full bg-info-soft px-2.5 py-1 text-xs font-medium text-info">
+                    {t('approvals.edited')}
+                  </span>
+                )}
                 <StatusBadge kind="verification" status={entry.status} />
               </div>
             </div>
@@ -373,6 +400,19 @@ export function ApprovalsPage() {
 
             {entry.remarks && (
               <p className="line-clamp-2 text-sm text-muted">{entry.remarks}</p>
+            )}
+
+            {entry.editedBy && (
+              <p className="text-xs text-muted">
+                {t('approvals.edited')}:{' '}
+                {entry.editedBy.name}
+                {entry.editedAt && (
+                  <>
+                    {' · '}
+                    <DateText value={entry.editedAt} withTime />
+                  </>
+                )}
+              </p>
             )}
 
             <div className="border-t border-line pt-3">

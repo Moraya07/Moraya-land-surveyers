@@ -39,6 +39,7 @@ const employeeDetails = {
   'employeeDetails.savePassword': 'Reset password',
   'employeeDetails.validationEdit': 'Check the entered details and try again.',
   'employeeDetails.validationDob': 'Date of birth must be valid and the employee must be at least 18.',
+  'employeeDetails.validationJoiningBefore18': "Joining date must be on or after the employee's 18th birthday.",
   'employeeDetails.validationJoining': 'Date of joining must be a valid date and cannot be in the future.',
   'employeeDetails.validationAadhaar': 'Enter a valid 12-digit Aadhaar number.',
   'employeeDetails.updated': 'Employee details updated.',

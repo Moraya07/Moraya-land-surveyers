@@ -39,6 +39,7 @@ const employeeDetails = {
   'employeeDetails.savePassword': 'पासवर्ड बदला',
   'employeeDetails.validationEdit': 'भरलेली माहिती तपासून पुन्हा प्रयत्न करा.',
   'employeeDetails.validationDob': 'जन्मतारीख योग्य असावी आणि वय किमान १८ वर्षे असावे.',
+  'employeeDetails.validationJoiningBefore18': 'रुजू तारीख कर्मचाऱ्याच्या १८ व्या वाढदिवसाच्या दिवशी किंवा त्यानंतरची असावी.',
   'employeeDetails.validationJoining': 'रुजू तारीख योग्य असावी आणि भविष्यातील नसावी.',
   'employeeDetails.validationAadhaar': 'वैध १२ अंकी Aadhaar क्रमांक लिहा.',
   'employeeDetails.updated': 'कर्मचारी माहिती बदलली.',

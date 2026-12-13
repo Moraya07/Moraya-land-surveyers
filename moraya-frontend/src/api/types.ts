@@ -176,6 +176,9 @@ export interface WorkEntryListItem {
   submittedAt: string | null;
   verifiedAt: string | null;
   createdAt: string;
+  /** Set when an admin edited the entry in Approvals (last edit). */
+  editedBy?: { id: string; name: string } | null;
+  editedAt?: string | null;
 }
 
 export interface WorkEntryDetail extends WorkEntryListItem {
@@ -273,6 +276,26 @@ export interface MonthlyTotalDto {
   month: string;
   salaryTotalPaise: number;
   advanceTotalPaise: number;
+  /** Salary total - advance total. Calculated by the server; can be negative. */
+  payingBalancePaise: number;
+}
+
+export interface MonthlyGrandTotals {
+  salaryTotalPaise: number;
+  advanceTotalPaise: number;
+  payingBalancePaise: number;
+}
+
+export interface SalaryFigures {
+  totalPaise: number;
+  paidPaise: number;
+  pendingPaise: number;
+}
+
+/** Salary page cards: all months (overall) and one month (month, YYYY-MM). */
+export interface SalarySummary {
+  overall: SalaryFigures;
+  month: SalaryFigures & { month: string };
 }
 
 export interface InvoiceItem {
@@ -508,4 +531,14 @@ export interface ReportResult {
   signature?: SignatureInfo | null;
   /** Note line in the footer (the invoice contact note from Settings). */
   contactNote?: string;
+}
+
+export interface FixedSalaryDto {
+  employee: { id: string; name: string; employeeCode: string; designation: string };
+  monthlySalaryPaise: number;
+}
+
+export interface FixedSalaryResult {
+  monthlySalaryPaise: number;
+  thisMonth: 'applied' | 'kept' | 'removed' | 'none';
 }

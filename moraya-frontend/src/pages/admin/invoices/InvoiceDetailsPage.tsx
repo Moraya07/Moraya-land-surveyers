@@ -2,6 +2,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileSpreadsheet } from 'lucide-react';
 import { api } from '../../../api/client';
 import { friendlyError } from '../../../api/errors';
 import { invalidate } from '../../../api/invalidate';
@@ -24,6 +25,7 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { Dialog } from '../../../components/ui/Dialog';
 import { ReasonDialog } from '../../../components/ui/ReasonDialog';
 import { EmailShareDialog } from '../../../components/doc/EmailShareDialog';
+import { useInvoiceExcel } from '../../../components/doc/useInvoiceExcel';
 import { FormField } from '../../../components/ui/fields/FormField';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { MoneyInput } from '../../../components/ui/fields/MoneyInput';
@@ -58,6 +60,7 @@ export function InvoiceDetailsPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const canManage = can('billing_management');
+  const excel = useInvoiceExcel();
 
   const [tab, setTab] = useState<InvoiceTab>('details');
   const [issueOpen, setIssueOpen] = useState(false);
@@ -216,6 +219,7 @@ export function InvoiceDetailsPage() {
       {isDraft && canManage && <Button onClick={() => setIssueOpen(true)}>{t('invoiceDetails.actions.issue')}</Button>}
       {isDraft && canManage && <Button variant="danger" onClick={() => setCancelOpen(true)}>{t('invoiceDetails.actions.cancel')}</Button>}
       {isIssued && canManage && <Button variant="secondary" onClick={() => navigate(carry(`/admin/invoices/${id}/print`))}>{t('invoiceDetails.actions.print')}</Button>}
+      {canManage && <Button variant="secondary" leftIcon={<FileSpreadsheet size={16} aria-hidden="true" />} loading={excel.busyId === id} disabled={excel.busyId === id} onClick={() => void excel.download(id)}>{t('doc.downloadExcel')}</Button>}
       {isIssued && canManage && <Button variant="secondary" onClick={() => setEmailOpen(true)}>{t('invoiceDetails.actions.email')}</Button>}
       {canRecordPayment && canManage && <Button onClick={openPaymentDialog}>{t('invoiceDetails.actions.recordPayment')}</Button>}
       {isIssued && canManage && <Button variant="danger" disabled={invoice.paidPaise > 0} onClick={() => setCancelOpen(true)}>{t('invoiceDetails.actions.cancel')}</Button>}

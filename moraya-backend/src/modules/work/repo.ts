@@ -48,6 +48,9 @@ export interface WorkEntryListItem {
   submittedAt: string | null;
   verifiedAt: string | null;
   createdAt: string;
+  /** Set when an admin edited the entry in Approvals (last edit). */
+  editedBy: { id: string; name: string } | null;
+  editedAt: string | null;
 }
 
 export interface WorkEntryVersion {
@@ -70,7 +73,7 @@ export interface WorkEntryListResult {
 }
 
 const WORK_ENTRY_SELECT =
-  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status)';
+  '*, site:sites!site_id(id,name,client_name), surveyor:employees!surveyor_id(id,name,employee_code), assistant:employees!assistant_id(id,name,employee_code), expense:expenses(id,expense_no,amount_paise,category,categories,status), edited_by_emp:employees!edited_by(id,name)';
 
 function asRecord(value: unknown): DbRecord {
   if (
@@ -164,6 +167,16 @@ function mapExpense(value: unknown): WorkEntryListItem['expense'] {
   };
 }
 
+function mapEditor(value: unknown): { id: string; name: string } | null {
+  const editor = asRelation(value);
+
+  if (!editor || typeof editor.id !== 'string' || typeof editor.name !== 'string') {
+    return null;
+  }
+
+  return { id: editor.id, name: editor.name };
+}
+
 /**
  * Maps one work_entries row and its PostgREST embeds
  * into the documented WorkEntryListItem response shape.
@@ -212,6 +225,8 @@ export function mapWorkEntryRow(value: unknown): WorkEntryListItem {
     submittedAt: nullableString(row, 'submitted_at'),
     verifiedAt: nullableString(row, 'verified_at'),
     createdAt: requiredString(row, 'created_at'),
+    editedBy: mapEditor(row.edited_by_emp),
+    editedAt: nullableString(row, 'edited_at'),
   };
 }
 

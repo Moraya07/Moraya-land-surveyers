@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useReturnTo } from '../../../lib/returnTo';
 import { useQuery } from '@tanstack/react-query';
-import { Share2 } from 'lucide-react';
+import { FileSpreadsheet, Share2 } from 'lucide-react';
 
 import { ApiError, friendlyError } from '../../../api/errors';
 import { api } from '../../../api/client';
@@ -18,6 +18,7 @@ import { EmailShareDialog } from '../../../components/doc/EmailShareDialog';
 import { DocumentFrame } from '../../../components/doc/DocumentFrame';
 import { InvoiceDocument } from '../../../components/doc/InvoiceDocument';
 import { PrintButton } from '../../../components/doc/PrintButton';
+import { useInvoiceExcel } from '../../../components/doc/useInvoiceExcel';
 import {
   SignatureModeToggle,
   type SignatureMode,
@@ -39,6 +40,7 @@ export function InvoicePrintPage() {
   const [emailOpen, setEmailOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [signatureMode, setSignatureMode] = useState<SignatureMode>('digital');
+  const excel = useInvoiceExcel();
 
   const printQuery = useQuery({
     queryKey: ['invoices', 'print', id],
@@ -155,6 +157,18 @@ export function InvoicePrintPage() {
             {t('invoicePrint.back')}
           </Button>
           <PrintButton label={t('invoicePrint.print')} />
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            className="sm:w-auto"
+            leftIcon={<FileSpreadsheet size={16} aria-hidden="true" />}
+            loading={excel.busyId === id}
+            disabled={excel.busyId === id}
+            onClick={() => void excel.download(id, signatureMode)}
+          >
+            {t('doc.downloadExcel')}
+          </Button>
           <Button
             type="button"
             variant="secondary"

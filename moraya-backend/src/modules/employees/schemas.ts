@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { ROLES, EMPLOYEE_STATUSES } from '../../types/env';
 import { isValidDate, todayIST } from '../../lib/dates';
+import { JOINING_AFTER_18_MESSAGE, joinsBefore18 } from '../../lib/joiningDate';
 
 const aadhaarSchema = z.string()
   .transform((value) => value.replace(/ /g, ''))
@@ -71,6 +72,7 @@ export const employeeListQuerySchema = z.object({
   role: z.enum(ROLES).optional(),
   designation: z.string().trim().max(60).optional(),
   sort: z.enum([
+    'default',
     'name:asc',
     'name:desc',
     'employeeCode:asc',
@@ -81,7 +83,7 @@ export const employeeListQuerySchema = z.object({
     'dateOfJoining:desc',
     'createdAt:asc',
     'createdAt:desc',
-  ]).default('srNo:asc'),
+  ]).default('default'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 }).strict();
@@ -96,7 +98,16 @@ export const createEmployeeSchema = z.object({
   dateOfJoining: dateOfJoiningSchema,
   initialPassword: passwordSchema,
   salaryVisible: z.boolean().default(false),
-}).strict().transform(({ employeeCode: _ignored, ...rest }) => rest);
+}).strict().superRefine((value, ctx) => {
+  // Cross-field rule: the joining date cannot be before the 18th birthday.
+  if (joinsBefore18(value.dateOfBirth, value.dateOfJoining)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['dateOfJoining'],
+      message: JOINING_AFTER_18_MESSAGE,
+    });
+  }
+}).transform(({ employeeCode: _ignored, ...rest }) => rest);
 
 export const updateEmployeeSchema = z.object({
   name: nameSchema.optional(),
@@ -107,7 +118,21 @@ export const updateEmployeeSchema = z.object({
   email: emailSchema.optional(),
   salaryVisible: z.boolean().optional(),
   aadhaar: aadhaarSchema.optional(),
-}).strict().transform(({ employeeCode: _ignored, ...rest }) => rest).refine(
+}).strict().superRefine((value, ctx) => {
+  // Both dates sent: compare them here. When only one is sent, the service
+  // compares it with the stored other one.
+  if (
+    value.dateOfBirth !== undefined &&
+    value.dateOfJoining !== undefined &&
+    joinsBefore18(value.dateOfBirth, value.dateOfJoining)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['dateOfJoining'],
+      message: JOINING_AFTER_18_MESSAGE,
+    });
+  }
+}).transform(({ employeeCode: _ignored, ...rest }) => rest).refine(
   (value) => Object.keys(value).length > 0,
   { message: 'At least one field is required.' },
 );
@@ -122,6 +147,10 @@ export const reactivateEmployeeSchema = z.object({
 
 export const resetEmployeePasswordSchema = z.object({
   newPassword: passwordSchema,
+}).strict();
+
+export const employeeLookupQuerySchema = z.object({
+  role: z.enum(ROLES).optional(),
 }).strict();
 
 export const employeeIdParamSchema = z.string().uuid();

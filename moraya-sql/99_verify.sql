@@ -1,4 +1,4 @@
--- 99_verify.sql  (optional) Run after 01-13 and 15-16 to confirm everything exists.
+-- 99_verify.sql  (optional) Run after 01-13 and 15-21 to confirm everything exists.
 -- Every row should say ok = true.
 
 select 'tables' as check, count(*) = 16 as ok, count(*) as found
@@ -16,4 +16,20 @@ select 'functions', count(*) = 6, count(*)
 union all
 select 'rls enabled on all tables', count(*) = 16, count(*)
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
- where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity;
+ where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
+union all
+select 'employee order columns (22)', count(*) = 2, count(*)
+  from information_schema.columns
+ where table_schema = 'public' and table_name = 'employees'
+   and column_name in ('role_rank', 'employee_code_num')
+union all
+select 'work_entries edited_by / edited_at (21)', count(*) = 2, count(*)
+  from information_schema.columns
+ where table_schema = 'public' and table_name = 'work_entries'
+   and column_name in ('edited_by', 'edited_at')
+union all
+select 'fixed salary columns (23)', count(*) = 3, count(*)
+  from information_schema.columns
+ where table_schema = 'public'
+   and ((table_name = 'employees' and column_name in ('monthly_salary_paise', 'salary_from_month'))
+     or (table_name = 'salary_records' and column_name = 'is_auto'));

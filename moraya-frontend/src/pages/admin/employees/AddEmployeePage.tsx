@@ -19,6 +19,7 @@ import { Switch } from '../../../components/ui/fields/Switch';
 import { useT } from '../../../i18n';
 import { todayISO } from '../../../lib/format';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
+import { eighteenthBirthday, joinsBefore18 } from '../../../lib/joiningDate';
 import { useToast } from '../../../components/ui/Toast';
 
 const today = todayISO();
@@ -84,6 +85,15 @@ function buildEmployeeSchema(t: (key: string) => string) {
       ),
 
     salaryVisible: z.boolean(),
+  }).superRefine((value, ctx) => {
+    // The joining date cannot be before the 18th birthday.
+    if (joinsBefore18(value.dateOfBirth, value.dateOfJoining)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['dateOfJoining'],
+        message: t('employeeAdd.validationJoiningBefore18'),
+      });
+    }
   });
 }
 
@@ -189,6 +199,9 @@ export function AddEmployeePage() {
     handleSubmit,
     setValue,
     setError,
+    clearErrors,
+    getValues,
+    watch,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<EmployeeFormValues>({
@@ -200,6 +213,28 @@ export function AddEmployeePage() {
   useEffect(() => {
     document.title = `${t('employeeAdd.title')} | Moraya`;
   }, [t]);
+
+  // The joining date opens only after a valid date of birth (18 or older).
+  const dateOfBirth = watch('dateOfBirth');
+  const dobIsValid = isValidDate(dateOfBirth) && dateOfBirth <= dobMax;
+  const joiningMin = dobIsValid ? eighteenthBirthday(dateOfBirth) : undefined;
+
+  function changeDateOfBirth(value: string, onChange: (value: string) => void) {
+    onChange(value);
+
+    const joining = getValues('dateOfJoining');
+
+    if (joining && joinsBefore18(value, joining)) {
+      // Too early for the new birth date: clear it and say why.
+      setValue('dateOfJoining', '', { shouldDirty: true });
+      setError('dateOfJoining', {
+        type: 'custom',
+        message: t('employeeAdd.validationJoiningBefore18'),
+      });
+    } else {
+      clearErrors('dateOfJoining');
+    }
+  }
 
   const onSubmit = handleSubmit(async (values) => {
     setBannerError(null);
@@ -379,7 +414,7 @@ export function AddEmployeePage() {
                 <DateInput
                   id="employee-dob"
                   value={field.value}
-                  onChange={field.onChange}
+                  onChange={(value) => changeDateOfBirth(value, field.onChange)}
                   max={dobMax}
                   invalid={Boolean(errors.dateOfBirth)}
                 />
@@ -391,6 +426,7 @@ export function AddEmployeePage() {
             label={t('employeeAdd.joining')}
             htmlFor="employee-joining"
             required
+            hint={dobIsValid ? undefined : t('employeeAdd.joiningNeedsDob')}
             error={errors.dateOfJoining?.message}
           >
             <Controller
@@ -401,7 +437,9 @@ export function AddEmployeePage() {
                   id="employee-joining"
                   value={field.value}
                   onChange={field.onChange}
+                  min={joiningMin}
                   max={today}
+                  disabled={!dobIsValid}
                   invalid={Boolean(errors.dateOfJoining)}
                 />
               )}

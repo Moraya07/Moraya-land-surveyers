@@ -14,7 +14,8 @@ const dictionary = {
   'salaryAdd.amountRequired': 'Enter a salary amount greater than zero.',
   'salaryAdd.paidValidation': 'Paid amount must be greater than zero and less than the salary amount.',
   'salaryAdd.creditedValidation': 'Enter a credited date that is not in the future.',
-  'salaryAdd.error': 'The salary record could not be saved. Please try again.'
+  'salaryAdd.error': 'The salary record could not be saved. Please try again.',
+  'salaryAdd.fixedNote': 'The fixed salary is added by itself each month. Use this only for a bonus or a one-time payment.'
 };
 
 export default dictionary;

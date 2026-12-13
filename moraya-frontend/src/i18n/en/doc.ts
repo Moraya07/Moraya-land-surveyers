@@ -8,6 +8,8 @@ const doc = {
   'doc.openEmailApp': 'Open email app',
   'doc.downloadPdf': 'Download PDF',
   'doc.sharePdf': 'Share PDF',
+  'doc.downloadExcel': 'Download Excel',
+  'doc.excelDownloaded': 'Excel file downloaded.',
   'doc.shareTitle': 'Moraya document',
   'doc.shareUnavailable': 'File sharing is not available on this device. Download the PDF instead.',
   'doc.noRecords': 'No records for this period.',

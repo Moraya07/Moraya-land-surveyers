@@ -1,6 +1,7 @@
 
 import { z } from 'zod';
-import { dateSchema } from '../../lib/dates';
+import { dateSchema, timeSchema } from '../../lib/dates';
+import { workerExpenseSchema } from '../worker/schemas';
 
 export const verificationQueueQuerySchema = z.object({
   siteId: z.string().uuid().optional(),
@@ -38,6 +39,22 @@ export const bulkApproveSchema = z.object({
     });
   }
 });
+
+// Admin edit of a pending entry: the same fields as the worker edit, plus
+// the surveyor. Send only what changed.
+export const adminEditWorkSchema = z.object({
+  surveyorId: z.string().uuid(),
+  siteId: z.string().uuid(),
+  workDate: dateSchema,
+  workTime: timeSchema,
+  assistantId: z.string().uuid().nullable(),
+  expense: workerExpenseSchema.nullable(),
+  remarks: z.string().trim().max(500).nullable(),
+}).partial().refine((value) => Object.keys(value).length > 0, {
+  message: 'At least one field is required.',
+});
+
+export type AdminEditWorkInput = z.infer<typeof adminEditWorkSchema>;
 
 export type VerificationQueueQuery =
   z.infer<typeof verificationQueueQuerySchema>;

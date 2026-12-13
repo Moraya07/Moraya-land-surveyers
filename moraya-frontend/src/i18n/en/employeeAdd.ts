@@ -24,6 +24,8 @@ const employeeAdd = {
   'employeeAdd.validationDesignationMax': 'Designation must be 60 characters or fewer.',
   'employeeAdd.validationDob': 'Employee must be at least 18 years old.',
   'employeeAdd.validationJoining': 'Joining date cannot be in the future.',
+  'employeeAdd.validationJoiningBefore18': "Joining date must be on or after the employee's 18th birthday.",
+  'employeeAdd.joiningNeedsDob': 'Pick the date of birth first.',
   'employeeAdd.validationPasswordMin': 'Password must be at least 8 characters.',
   'employeeAdd.validationPasswordMax': 'Password must be 72 characters or fewer.',
   'employeeAdd.validationPasswordComplexity': 'Password must contain a letter and a number.',

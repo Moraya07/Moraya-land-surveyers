@@ -1,6 +1,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Permission, Role } from '../../types/env';
+import { applyDefaultEmployeeOrder } from '../../lib/employeeOrder';
 
 export interface UserRow {
   id: string;
@@ -87,8 +88,8 @@ export async function findUsers(
     );
   }
 
-  const { data, error, count } = await query
-    .order('name', { ascending: true })
+  // Main Admin, Sub Admins, Workers; then Emp ID number.
+  const { data, error, count } = await applyDefaultEmployeeOrder(query)
     .range(from, to);
 
   if (error) throw error;

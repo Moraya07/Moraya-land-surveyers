@@ -5,11 +5,7 @@ import { AppError, fromSupabaseError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { todayIST, isFutureIST } from '../../lib/dates';
 import { isAdmin } from '../../middleware/rbac';
-import {
-  cancelVisitIncome,
-  deleteVisitIncome,
-  ensureVisitIncome,
-} from './visitIncome';
+import { cancelVisitIncome } from './visitIncome';
 import {
   listWorkerWork,
   getWorkerWorkRow,
@@ -97,9 +93,17 @@ function assertAssistantValid(
       assistantId: ['Select a valid active assistant other than yourself.'],
     });
   }
+
+  // Only workers can assist. Main admins and sub admins never can, even if
+  // an old entry already has one (it must be changed before it is saved).
+  if (employee.role !== 'WORKER') {
+    throw AppError.validation({
+      assistantId: ['The assistant must be a worker. Admins cannot be assistants.'],
+    });
+  }
 }
 
-async function validateMergedWork(
+export async function validateMergedWork(
   db: SupabaseClient,
   employeeId: string,
   input: {
@@ -276,15 +280,8 @@ export async function createWork(
     }
 
     if (!input.asDraft) {
-      // Visit rate of the site becomes a pending income (before the submit,
-      // so a failure here leaves nothing behind).
-      await ensureVisitIncome(db, auth.employeeId, {
-        id: workId,
-        entryNo,
-        siteId: input.siteId,
-        workDate: input.workDate,
-      });
-
+      // Submitting does not touch the site's income, visits or expense. They
+      // change only when an admin approves the entry.
       const { error } = await db.rpc('transition_work_entry', {
         p_work_entry_id: workId,
         p_actor_id: auth.employeeId,
@@ -297,7 +294,6 @@ export async function createWork(
       }
     }
   } catch (error) {
-    await deleteVisitIncome(db, workId).catch(() => undefined);
     await deleteWork(db, workId);
     throw error;
   }
@@ -484,13 +480,8 @@ export async function submitWork(
     id,
   );
 
-  const visit = await ensureVisitIncome(db, auth.employeeId, {
-    id,
-    entryNo: String(row.entry_no),
-    siteId: str(row.site_id) ?? '',
-    workDate: str(row.work_date) ?? '',
-  });
-
+  // Resubmitting does not touch the site's income, visits or expense. They
+  // change only when an admin approves the entry.
   const { error } = await db.rpc('transition_work_entry', {
     p_work_entry_id: id,
     p_actor_id: auth.employeeId,
@@ -499,12 +490,6 @@ export async function submitWork(
   });
 
   if (error) {
-    // Undo an income made just now for an entry that did not get submitted.
-    if (visit?.created) {
-      await cancelVisitIncome(db, id, 'Work entry was not submitted').catch(
-        () => undefined,
-      );
-    }
     throw fromSupabaseError(error);
   }
 

@@ -113,7 +113,7 @@ describe('visit rate becomes a pending income', () => {
     expect(update?.filters).toContainEqual(['eq', 'work_entry_id', WORK_ID]);
   });
 
-  it('is created when a worker submits new work', async () => {
+  it('is NOT created when a worker submits new work (only on approval)', async () => {
     const auth = { employeeId: ME, name: 'W', role: 'WORKER', permissions: [] } as unknown as AuthContext;
     const base = responder({ rate: 150000 });
     const { db, calls } = createFakeDb((call) => {
@@ -131,9 +131,7 @@ describe('visit rate becomes a pending income', () => {
       { siteId: SITE, workDate: '2026-01-10', workTime: '09:30' },
     ).catch(() => undefined); // reading the detail back needs more fake data
 
-    const income = calls.findIndex((c) => c.table === 'site_income' && c.op === 'insert');
-    const submit = calls.findIndex((c) => c.table === 'rpc:transition_work_entry');
-    expect(income).toBeGreaterThan(-1);
-    expect(income).toBeLessThan(submit);
+    expect(calls.some((c) => c.table === 'rpc:transition_work_entry')).toBe(true);
+    expect(calls.some((c) => c.table === 'site_income')).toBe(false);
   });
 });

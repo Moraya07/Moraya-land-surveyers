@@ -26,4 +26,5 @@ export default {
   "wAdd.workerPlaceholder": "कर्मचारी निवडा",
   "wAdd.you": "(तुम्ही)",
   "wAdd.expenseAdmin": "खर्च (या कर्मचाऱ्याचा)",
+  "wAdd.assistantNotWorker": "सहाय्यक सक्रिय कर्मचारी (वर्कर) असावा. दुसरा निवडा किंवा काढून टाका.",
 };

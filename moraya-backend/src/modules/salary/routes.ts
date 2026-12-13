@@ -10,6 +10,7 @@ import { requirePermission } from '../../middleware/rbac';
 import {
   cancelSalaryBodySchema,
   createSalaryBodySchema,
+  fixedSalaryBodySchema,
   salaryIdParamSchema,
   salaryListQuerySchema,
   updateSalaryBodySchema,
@@ -22,6 +23,11 @@ import {
   getSalaries,
   updateSalary,
 } from './service';
+import {
+  ensureSalaryRecords,
+  listFixedSalaries,
+  setFixedSalary,
+} from './fixedSalary';
 
 export const salaryRoutes = new Hono<AppEnv>();
 
@@ -32,6 +38,7 @@ salaryRoutes.get(
     const parsedQuery = parseQuery(c, salaryListQuerySchema);
     const query = salaryListQuerySchema.parse(parsedQuery);
 
+    await ensureSalaryRecords(c.var.db);
     const result = await getSalaries(c.var.db, query);
 
     return list(
@@ -44,6 +51,7 @@ salaryRoutes.get(
       ),
       {
         totals: result.totals,
+        summary: result.summary,
         totalsApproximate: result.totalsApproximate,
       },
     );
@@ -56,6 +64,9 @@ salaryRoutes.post(
   async (c) => {
     const body = await parseBody(c, createSalaryBodySchema);
 
+    // The automatic record comes first, so a one-off entry is added on top of it.
+    await ensureSalaryRecords(c.var.db, { employeeId: body.employeeId });
+
     const salary = await createSalary(
       c.var.db,
       c.var.auth,
@@ -63,6 +74,27 @@ salaryRoutes.post(
     );
 
     return created(c, salary);
+  },
+);
+
+// Must stay above '/:id'.
+salaryRoutes.get(
+  '/fixed',
+  requirePermission('salary_management'),
+  async (c) => ok(c, await listFixedSalaries(c.var.db)),
+);
+
+salaryRoutes.put(
+  '/fixed/:employeeId',
+  requirePermission('salary_management'),
+  async (c) => {
+    const employeeId = parseParam(c, 'employeeId', salaryIdParamSchema);
+    const body = await parseBody(c, fixedSalaryBodySchema);
+
+    return ok(
+      c,
+      await setFixedSalary(c.var.db, c.var.auth, employeeId, body.monthlySalaryPaise),
+    );
   },
 );
 

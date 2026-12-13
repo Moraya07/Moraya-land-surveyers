@@ -1,14 +1,15 @@
 import { MobileFilters } from '../../../components/data/MobileFilters';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
-import type { AdvanceDto, SalaryDto, ListMeta } from '../../../api/types';
+import type { AdvanceDto, SalaryDto, SalarySummary, ListMeta } from '../../../api/types';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useT } from '../../../i18n';
 import { formatMonth } from '../../../lib/format';
+import { currentMonthIST } from '../../../lib/payingBalance';
 
 import { PageHeader } from '../../../components/data/PageHeader';
 import { SummaryStrip } from '../../../components/data/SummaryStrip';
@@ -26,6 +27,7 @@ import { Button } from '../../../components/ui/Button';
 import { Tabs } from '../../../components/data/Tabs';
 import { AdvanceDialog } from './AdvanceDialog';
 import { AdvanceList } from './AdvanceList';
+import { FixedSalaryList } from './FixedSalaryList';
 import { MonthlyTotals } from './MonthlyTotals';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
 
@@ -55,6 +57,7 @@ type SalaryMeta = Omit<ListMeta, 'totals'> & {
     paidPaise?: number;
     pendingPaise?: number;
   };
+  summary?: SalarySummary;
 };
 
 export function SalaryPage() {
@@ -64,6 +67,8 @@ export function SalaryPage() {
   const [params, setParams] = useQueryParams(defaults);
   const q = useDebounced(params.q, 300);
   const advanceTab = params.tab === 'advance';
+  const fixedTab = params.tab === 'fixed';
+  const salaryTab = !advanceTab && !fixedTab;
   // undefined = closed, null = new advance, otherwise the one being edited
   const [editing, setEditing] = useState<AdvanceDto | null | undefined>(undefined);
   const sharedFilters = {
@@ -92,11 +97,20 @@ export function SalaryPage() {
         page: Number(params.page),
         pageSize: PAGE_SIZE,
       }),
-    enabled: !advanceTab,
+    enabled: salaryTab,
+    // Changing the month keeps the old rows on screen until the new ones arrive.
+    placeholderData: keepPreviousData,
   });
 
   const rows = result.data?.data ?? [];
   const meta = result.data?.meta as SalaryMeta | undefined;
+  const summary = meta?.summary;
+  // The big number is one month: the chosen month, or the last month of the range.
+  const monthCaption = !summary
+    ? t('salary.thisMonth')
+    : summary.month.month === currentMonthIST()
+      ? t('salary.thisMonth')
+      : formatMonth(summary.month.month);
 
   const columns = useMemo(
     () => [
@@ -168,7 +182,7 @@ export function SalaryPage() {
       <PageHeader fab
         title={t('salary.title')}
         actions={
-          advanceTab ? (
+          fixedTab ? undefined : advanceTab ? (
             <Button onClick={() => setEditing(null)}>
               {t('advance.give')}
             </Button>
@@ -186,42 +200,50 @@ export function SalaryPage() {
         tabs={[
           { key: 'salary', label: t('advance.tabSalary') },
           { key: 'advance', label: t('advance.tab') },
+          { key: 'fixed', label: t('salary.fixedTab') },
         ]}
-        value={advanceTab ? 'advance' : 'salary'}
+        value={advanceTab ? 'advance' : fixedTab ? 'fixed' : 'salary'}
         onChange={(tab) => setParams({ tab })}
       />
 
-      {!advanceTab && <SummaryStrip
+      {salaryTab && <SummaryStrip
         items={[
           {
-            label: t('salary.total'),
-            value: (
-              <Money
-                paise={meta?.totals?.amountPaise ?? 0}
-              />
+            label: `${t('salary.total')} · ${monthCaption}`,
+            value: <Money paise={summary?.month.totalPaise ?? 0} />,
+            sub: (
+              <>
+                {t('salary.overall')}:{' '}
+                <Money paise={summary?.overall.totalPaise ?? 0} tone="muted" />
+              </>
             ),
           },
           {
-            label: t('salary.paid'),
-            value: (
-              <Money
-                paise={meta?.totals?.paidPaise ?? 0}
-              />
+            label: `${t('salary.paid')} · ${monthCaption}`,
+            value: <Money paise={summary?.month.paidPaise ?? 0} />,
+            sub: (
+              <>
+                {t('salary.overall')}:{' '}
+                <Money paise={summary?.overall.paidPaise ?? 0} tone="muted" />
+              </>
             ),
             tone: 'ok',
           },
           {
-            label: t('salary.pending'),
-            value: (
-              <Money
-                paise={meta?.totals?.pendingPaise ?? 0}
-              />
+            label: `${t('salary.pending')} · ${monthCaption}`,
+            value: <Money paise={summary?.month.pendingPaise ?? 0} />,
+            sub: (
+              <>
+                {t('salary.overall')}:{' '}
+                <Money paise={summary?.overall.pendingPaise ?? 0} tone="muted" />
+              </>
             ),
             tone: 'warn',
           },
         ]}
       />}
 
+      {fixedTab ? <FixedSalaryList /> : (<>
       <MobileFilters active={Boolean(params.q || params.employeeId || params.status || params.fromMonth || params.toMonth)}>
       <section className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput
@@ -247,7 +269,7 @@ export function SalaryPage() {
           emptyText={t('salary.noResults')}
         />
 
-        {!advanceTab && <Select
+        {salaryTab && <Select
           value={params.status}
           onChange={(status) => setParams({ status })}
           placeholder={t('salary.allStatuses')}
@@ -282,7 +304,7 @@ export function SalaryPage() {
           aria-label={t('common.to')}
         />
 
-        {!advanceTab && <Select
+        {salaryTab && <Select
           value={params.sort}
           onChange={(sort) => setParams({ sort })}
           options={[
@@ -378,6 +400,7 @@ export function SalaryPage() {
       />
       </>
       )}
+      </>)}
 
       {editing !== undefined && (
         <AdvanceDialog

@@ -20,6 +20,7 @@ import {
   getMonthlyTotals,
   updateAdvance,
 } from './service';
+import { ensureSalaryRecords } from '../salary/fixedSalary';
 
 export const advanceRoutes = new Hono<AppEnv>();
 const guard = requirePermission('salary_management');
@@ -37,9 +38,11 @@ advanceRoutes.get('/', guard, async (c) => {
 // Must stay above '/:id'.
 advanceRoutes.get('/monthly-summary', guard, async (c) => {
   const query = advanceListQuerySchema.parse(parseQuery(c, advanceListQuerySchema));
+  await ensureSalaryRecords(c.var.db);
   const result = await getMonthlyTotals(c.var.db, query);
 
   return list(c, result.rows, buildPageMeta(result.total, query.page, query.pageSize), {
+    totals: result.totals,
     totalsApproximate: result.totalsApproximate,
   });
 });

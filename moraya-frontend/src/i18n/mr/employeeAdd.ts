@@ -24,6 +24,8 @@ const employeeAdd = {
   'employeeAdd.validationDesignationMax': 'पद ६० अक्षरांपेक्षा मोठे नसावे.',
   'employeeAdd.validationDob': 'कर्मचाऱ्याचे वय किमान १८ वर्षे असावे.',
   'employeeAdd.validationJoining': 'रुजू तारीख भविष्यातील असू शकत नाही.',
+  'employeeAdd.validationJoiningBefore18': 'रुजू तारीख कर्मचाऱ्याच्या १८ व्या वाढदिवसाच्या दिवशी किंवा त्यानंतरची असावी.',
+  'employeeAdd.joiningNeedsDob': 'आधी जन्मतारीख निवडा.',
   'employeeAdd.validationPasswordMin': 'पासवर्ड किमान ८ अक्षरांचा असावा.',
   'employeeAdd.validationPasswordMax': 'पासवर्ड ७२ अक्षरांपेक्षा मोठा नसावा.',
   'employeeAdd.validationPasswordComplexity': 'पासवर्डमध्ये किमान एक अक्षर आणि एक अंक असावा.',

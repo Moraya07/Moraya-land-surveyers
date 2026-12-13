@@ -103,6 +103,7 @@ export function AddSalaryPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader title={t('salaryAdd.title')} backTo="/admin/salary" />
+      <p className="text-sm text-muted">{t('salaryAdd.fixedNote')}</p>
       <form onSubmit={submit} className="space-y-5 rounded-lg border border-line bg-surface p-4 sm:p-6" noValidate>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label={t('salaryAdd.employee')} htmlFor="salary-employee" required error={fieldErrors.employeeId}>

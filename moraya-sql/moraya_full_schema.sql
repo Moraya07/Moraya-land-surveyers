@@ -989,3 +989,53 @@ alter table public.site_income
 create unique index if not exists site_income_work_entry_uq
   on public.site_income (work_entry_id)
   where work_entry_id is not null and status <> 'CANCELLED';
+
+-- ===== 21_work_entry_admin_edit.sql =====
+-- U5: an admin can edit a pending work entry on the Approvals page.
+-- These two columns remember who edited it last and when (shown as "Edited by admin").
+-- Safe to re-run. No existing data is changed. Run BEFORE deploying the backend.
+
+alter table public.work_entries
+  add column if not exists edited_by uuid references public.employees (id),
+  add column if not exists edited_at timestamptz;
+
+-- 22_employee_order_columns.sql
+
+alter table public.employees
+  add column if not exists role_rank smallint
+    generated always as (
+      case role when 'MAIN_ADMIN' then 1 when 'SUB_ADMIN' then 2 else 3 end
+    ) stored;
+
+-- NULL when the code is not in the EMP-<digits> format; such rows sort last.
+alter table public.employees
+  add column if not exists employee_code_num integer
+    generated always as (
+      case when employee_code ~ '^EMP-[0-9]{1,9}$'
+           then substring(employee_code from 5)::integer
+      end
+    ) stored;
+
+create index if not exists employees_default_order_idx
+  on public.employees (role_rank, employee_code_num, employee_code, id);
+
+-- ===== 23_employee_fixed_salary.sql =====
+-- U6: fixed monthly salary per employee, repeated automatically each month.
+-- Safe to re-run. No existing data is changed. Run BEFORE deploying the backend.
+
+alter table public.employees
+  add column if not exists monthly_salary_paise bigint not null default 0
+    check (monthly_salary_paise >= 0),
+  -- First month that gets an automatic record (set when the fixed salary starts).
+  add column if not exists salary_from_month text
+    check (salary_from_month is null or salary_from_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+alter table public.salary_records
+  add column if not exists is_auto boolean not null default false;
+
+-- At most one automatic record per employee and month. Manual entries are not limited.
+create unique index if not exists salary_records_auto_month_uq
+  on public.salary_records (employee_id, period_month)
+  where is_auto;
+
+notify pgrst, 'reload schema';

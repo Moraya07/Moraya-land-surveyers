@@ -14,6 +14,7 @@ import { ok } from '../lib/response';
 import { resolvePeriod } from '../lib/dates';
 import { requirePermission, hasPermission } from '../middleware/rbac';
 import { getReport, REPORTS } from './registry';
+import { ensureSalaryRecords } from '../modules/salary/fixedSalary';
 import { getSettings } from '../modules/settings/service';
 
 const reportQuerySchema = z.object({
@@ -134,6 +135,14 @@ function requiredFilterErrors(
   return errors;
 }
 
+/** Reports that read salary records: create the missing months first. */
+const SALARY_REPORTS = new Set([
+  'individual-employee-salary',
+  'overall-salary',
+  'employee-salary-expense-summary',
+  'overall-financial-summary',
+]);
+
 const reportsRoutes = new Hono<AppEnv>();
 
 reportsRoutes.get(
@@ -188,6 +197,10 @@ reportsRoutes.get(
     }
 
     const db = c.get('db');
+
+    if (SALARY_REPORTS.has(def.key)) {
+      await ensureSalaryRecords(db);
+    }
 
     const ctx: ReportContext = {
       db,

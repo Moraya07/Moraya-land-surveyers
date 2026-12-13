@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import { applyFieldErrors, friendlyError } from '../../api/errors';
+import { ApiError, applyFieldErrors, friendlyError } from '../../api/errors';
 import type { ExpenseCategory, WorkEntryDetail } from '../../api/types';
 import { useAuth } from '../../api/session';
 import { useT } from '../../i18n';
@@ -45,6 +45,11 @@ interface Props {
    * employee). Only used when creating. Workers never see this.
    */
   adminMode?: boolean;
+  /**
+   * Admin fixes a pending entry in Approvals. Saves with PATCH
+   * /verification/:id/edit and the entry stays pending (no resubmit).
+   */
+  adminEdit?: boolean;
   onSaved: (
     entry: WorkEntryDetail,
     action: 'submitted' | 'draft' | 'updated',
@@ -116,7 +121,7 @@ function currentTimeIST(): string {
   }).format(new Date());
 }
 
-export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, onSaved }: Props) {
+export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, adminEdit = false, onSaved }: Props) {
   const { t } = useT();
   const { user } = useAuth();
 
@@ -170,6 +175,14 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
 
   const allEmployees = employeeQuery.data ?? [];
 
+  // Assistants: active workers only. Main admins and sub admins never appear.
+  const workerQuery = useQuery({
+    queryKey: ['lookup', 'employees', 'WORKER'],
+    queryFn: () => api.get<EmployeePick[]>('/employees/lookup?role=WORKER'),
+    staleTime: 300_000,
+  });
+  const workers = workerQuery.data ?? [];
+
   const {
     control,
     register,
@@ -181,7 +194,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      surveyorId: user?.employeeId ?? '',
+      surveyorId: adminEdit && entry ? entry.surveyor.id : user?.employeeId ?? '',
       siteId: entry?.site.id ?? presetSiteId ?? '',
       workDate: entry?.workDate ?? todayISO(),
       workTime: entry?.workTime ?? currentTimeIST(),
@@ -206,8 +219,24 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
   const siteId = watch('siteId');
   const surveyorId = watch('surveyorId');
 
-  // The assistant must be someone other than the person the work is for.
-  const assistants = allEmployees.filter((e) => e.id !== surveyorId);
+  // The assistant must be a worker, and not the person the work is for.
+  // An old entry may already have someone else (an admin); show that person
+  // as it is, but saving is blocked until the assistant is changed.
+  const legacyAssistant =
+    entry?.assistant && !workers.some((w) => w.id === entry.assistant?.id)
+      ? {
+          id: entry.assistant.id,
+          employeeCode: entry.assistant.employeeCode,
+          name: entry.assistant.name,
+          designation: '',
+        }
+      : null;
+  const assistants = useMemo(() => {
+    const rows = workers.filter((e) => e.id !== surveyorId);
+    return legacyAssistant && workerQuery.isSuccess
+      ? [legacyAssistant, ...rows]
+      : rows;
+  }, [workers, surveyorId, legacyAssistant, workerQuery.isSuccess]);
   // Admin picker: the admin themselves first, marked "(You)".
   const surveyors = useMemo(() => {
     const me = user?.employeeId;
@@ -227,6 +256,19 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
 
   async function submit(values: Values, asDraft: boolean) {
     setFormError('');
+
+    // The server checks this too; stop here so the user sees it at the field.
+    if (
+      values.assistantId &&
+      workerQuery.isSuccess &&
+      !workers.some((w) => w.id === values.assistantId)
+    ) {
+      setError('assistantId', {
+        type: 'validate',
+        message: t('wAdd.assistantNotWorker'),
+      });
+      return;
+    }
 
     const expense =
       values.expenseAmount === null
@@ -278,6 +320,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
 
         const patch: Record<string, unknown> = {};
 
+        if (adminEdit && values.surveyorId !== entry.surveyor.id) patch.surveyorId = values.surveyorId;
         if (values.siteId !== initial.siteId) patch.siteId = values.siteId;
         if (values.workDate !== initial.workDate) patch.workDate = values.workDate;
         if (values.workTime !== initial.workTime) patch.workTime = values.workTime;
@@ -302,6 +345,15 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
           patch.expense = expense;
         }
 
+        if (adminEdit) {
+          // Admin edit: the entry stays pending; it is approved separately.
+          result = Object.keys(patch).length
+            ? await api.patch<WorkEntryDetail>(`/verification/${entry.id}/edit`, patch)
+            : entry;
+          await onSaved(result, 'updated');
+          return;
+        }
+
         result = Object.keys(patch).length
           ? await api.patch<WorkEntryDetail>(`/worker/work/${entry.id}`, patch)
           : entry;
@@ -319,6 +371,14 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
         mode === 'create' ? (asDraft ? 'draft' : 'submitted') : 'submitted',
       );
     } catch (error) {
+      if (error instanceof ApiError && error.fieldErrors?.assistantId) {
+        setError('assistantId', {
+          type: 'server',
+          message: t('wAdd.assistantNotWorker'),
+        });
+        return;
+      }
+
       const mapped = applyFieldErrors<Values>(
         error,
         setError,
@@ -347,7 +407,7 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
         </div>
       )}
 
-      {adminMode && mode === 'create' && (
+      {adminMode && (mode === 'create' || adminEdit) && (
         <FormField
           label={t('wAdd.worker')}
           htmlFor="work-worker"
@@ -444,8 +504,11 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
               items={assistants}
               getId={(e) => e.id}
               getLabel={(e) => e.name}
-              getSublabel={(e) => `${formatEmployeeCode(e.employeeCode)} · ${e.designation}`}
-              loading={employeeQuery.isLoading}
+              getSublabel={(e) =>
+                e.designation
+                  ? `${formatEmployeeCode(e.employeeCode)} · ${e.designation}`
+                  : formatEmployeeCode(e.employeeCode)}
+              loading={workerQuery.isLoading}
               placeholder={t('wAdd.assistantNone')}
               emptyText={t('wAdd.noAssistants')}
               clearable
@@ -520,7 +583,9 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, on
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         <div className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:justify-end">
           <Button type="submit" size="lg" fullWidth loading={isSubmitting}>
-            {mode === 'edit'
+            {adminEdit
+              ? t('wAdd.saveChanges')
+              : mode === 'edit'
               ? entry?.status === 'DRAFT'
                 ? t('wAdd.submit')
                 : t('wAdd.saveResubmit')

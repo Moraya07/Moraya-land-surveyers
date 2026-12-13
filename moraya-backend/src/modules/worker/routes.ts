@@ -28,6 +28,7 @@ import {
   listSalary,
   getSalary,
 } from './service';
+import { ensureSalaryRecordsSafely } from '../salary/fixedSalary';
 
 export const workerRoutes = new Hono<AppEnv>();
 
@@ -106,6 +107,9 @@ workerRoutes.get('/sites/:id', async (c) => {
 
 workerRoutes.get('/salary', async (c) => {
   const query = parseQuery(c, workerSalaryListSchema);
+  if (c.var.auth.salaryVisible) {
+    await ensureSalaryRecordsSafely(c.var.db, { employeeId: c.var.auth.employeeId });
+  }
   const result = await listSalary(c.var.db, c.var.auth, query);
   return list(c, result.rows, {
     page: query.page,

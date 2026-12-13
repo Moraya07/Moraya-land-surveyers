@@ -37,6 +37,7 @@ import { TextInput } from '../../../components/ui/fields/TextInput';
 import { useT } from '../../../i18n';
 import { formatDateTime, formatMoney, formatMonth, todayISO, formatDate } from '../../../lib/format';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
+import { eighteenthBirthday, joinsBefore18 } from '../../../lib/joiningDate';
 import { useQueryParams } from '../../../lib/useQueryParams';
 
 const TAB_DEFAULTS = { tab: 'profile' };
@@ -160,6 +161,15 @@ function EditEmployeeDialog({
       return;
     }
 
+    const datesChanged =
+      values.dateOfBirth !== employee.dateOfBirth ||
+      values.dateOfJoining !== employee.dateOfJoining;
+    // Old employees may already break the rule: check only when a date changes.
+    if (datesChanged && joinsBefore18(values.dateOfBirth, values.dateOfJoining)) {
+      setFieldError(t('employeeDetails.validationJoiningBefore18'));
+      return;
+    }
+
     const next = parsed.data;
     const body: Record<string, unknown> = {};
 
@@ -235,13 +245,21 @@ function EditEmployeeDialog({
               id="edit-employee-dob"
               value={values.dateOfBirth}
               max={getDobMax()}
-              onChange={(value) => set('dateOfBirth', value)}
+              onChange={(value) => {
+                set('dateOfBirth', value);
+                // The joining date is now too early: clear it and say why.
+                if (joinsBefore18(value, values.dateOfJoining)) {
+                  set('dateOfJoining', '');
+                  setFieldError(t('employeeDetails.validationJoiningBefore18'));
+                }
+              }}
             />
           </FormField>
           <FormField label={t('employeeDetails.joined')} htmlFor="edit-employee-joining" required>
             <DateInput
               id="edit-employee-joining"
               value={values.dateOfJoining}
+              min={eighteenthBirthday(values.dateOfBirth) || undefined}
               max={todayISO()}
               onChange={(value) => set('dateOfJoining', value)}
             />

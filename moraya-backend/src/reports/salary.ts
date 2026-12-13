@@ -13,6 +13,7 @@ import {
 import {
   ADVANCE_NOTE,
   fetchAdvanceRows,
+  payingBalance,
   type AdvanceRow,
 } from './advances';
 
@@ -79,6 +80,7 @@ const OVERALL_SALARY_COLUMNS: ReportColumn[] = [
   { key: 'paidAmountPaise', label: 'Paid Amount', align: 'right', type: 'money' },
   { key: 'pendingPaise', label: 'Pending Amount', align: 'right', type: 'money' },
   { key: 'advancePaise', label: 'Advance', align: 'right', type: 'money' },
+  { key: 'payingBalancePaise', label: 'Paying Balance', align: 'right', type: 'money' },
 ];
 
 const SALARY_EXPENSE_COLUMNS: ReportColumn[] = [
@@ -86,6 +88,7 @@ const SALARY_EXPENSE_COLUMNS: ReportColumn[] = [
   { key: 'salaryAmountPaise', label: 'Salary Amount', align: 'right', type: 'money' },
   { key: 'salaryPaidPaise', label: 'Salary Paid', align: 'right', type: 'money' },
   { key: 'advancePaise', label: 'Advance', align: 'right', type: 'money' },
+  { key: 'payingBalancePaise', label: 'Paying Balance', align: 'right', type: 'money' },
   { key: 'verifiedExpensePaise', label: 'Verified Expense', align: 'right', type: 'money' },
   { key: 'pendingExpensePaise', label: 'Pending Expense', align: 'right', type: 'money' },
 ];
@@ -383,6 +386,8 @@ async function buildIndividualEmployeeSalary(
         paidAmountPaise: totals.paidAmountPaise,
         pendingPaise: totals.pendingPaise,
         advancePaise: sumAdvances(advances),
+        // Rows mix salary and advance lines, so the balance is shown in the summary box.
+        payingBalancePaise: payingBalance(totals.amountPaise, sumAdvances(advances)),
       },
       pending: buildSalaryPending(rows),
       notes: [...statusParts.notes, ADVANCE_NOTE],
@@ -499,6 +504,7 @@ async function buildOverallSalary(
     paidAmountPaise: group.paidAmountPaise,
     pendingPaise: group.pendingPaise,
     advancePaise: group.advancePaise,
+    payingBalancePaise: payingBalance(group.amountPaise, group.advancePaise),
   }));
 
   const totals = resultRows.reduce(
@@ -510,6 +516,8 @@ async function buildOverallSalary(
       pendingPaise:
         accumulator.pendingPaise + row.pendingPaise,
       advancePaise: accumulator.advancePaise + row.advancePaise,
+      payingBalancePaise:
+        accumulator.payingBalancePaise + row.payingBalancePaise,
     }),
     {
       months: 0,
@@ -517,6 +525,7 @@ async function buildOverallSalary(
       paidAmountPaise: 0,
       pendingPaise: 0,
       advancePaise: 0,
+      payingBalancePaise: 0,
     },
   );
 
@@ -674,6 +683,10 @@ async function buildEmployeeSalaryExpenseSummary(
       salaryAmountPaise: salary?.amountPaise ?? 0,
       salaryPaidPaise: salary?.paidPaise ?? 0,
       advancePaise: advancesByMonth.get(period) ?? 0,
+      payingBalancePaise: payingBalance(
+        salary?.amountPaise ?? 0,
+        advancesByMonth.get(period) ?? 0,
+      ),
       verifiedExpensePaise: expenses?.verifiedPaise ?? 0,
       pendingExpensePaise: expenses?.pendingPaise ?? 0,
     };
@@ -686,6 +699,8 @@ async function buildEmployeeSalaryExpenseSummary(
       salaryPaidPaise:
         accumulator.salaryPaidPaise + row.salaryPaidPaise,
       advancePaise: accumulator.advancePaise + row.advancePaise,
+      payingBalancePaise:
+        accumulator.payingBalancePaise + row.payingBalancePaise,
       verifiedExpensePaise:
         accumulator.verifiedExpensePaise +
         row.verifiedExpensePaise,
@@ -697,6 +712,7 @@ async function buildEmployeeSalaryExpenseSummary(
       salaryAmountPaise: 0,
       salaryPaidPaise: 0,
       advancePaise: 0,
+      payingBalancePaise: 0,
       verifiedExpensePaise: 0,
       pendingExpensePaise: 0,
     },

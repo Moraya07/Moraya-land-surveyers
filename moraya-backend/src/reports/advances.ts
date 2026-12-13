@@ -5,6 +5,14 @@ import { fetchRows, type ReportFilters } from './core';
 export const ADVANCE_NOTE =
   'Advance is shown separately and is not part of salary.';
 
+/** Paying balance = salary total - advance total. Calculated, never stored; it can be negative. */
+export function payingBalance(
+  salaryTotalPaise: number,
+  advanceTotalPaise: number,
+): number {
+  return salaryTotalPaise - advanceTotalPaise;
+}
+
 interface AdvanceEmployee {
   id: string;
   name: string;

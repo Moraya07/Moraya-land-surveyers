@@ -3,6 +3,7 @@ import type { Permission, Role } from '../../types/env';
 import { PERMISSIONS } from '../../types/env';
 import { formatEmployeeCode } from '../../lib/employeeCode';
 import { AppError } from '../../lib/errors';
+import { applyDefaultEmployeeOrder } from '../../lib/employeeOrder';
 import { maskAadhaar } from '../../lib/crypto';
 import type { EmployeeListQuery } from './schemas';
 
@@ -181,6 +182,7 @@ export async function listEmployees(
       `name.ilike.${pattern}`,
       `employee_code.ilike.${pattern}`,
       `email.ilike.${pattern}`,
+      `designation.ilike.${pattern}`,
     ];
 
     // "emp5", "EMP-5" or "emp 005" also find EMP-005.
@@ -193,9 +195,13 @@ export async function listEmployees(
     request = request.or(clauses.join(','));
   }
 
-  const { data, error, count } = await request
-    .order(sortColumn, { ascending: !sortDescending })
-    .range(from, to);
+  // Default: Main Admin, Sub Admins, Workers; then Emp ID number. Any other
+  // sort the user picks is used as it is.
+  const ordered = sortKey === 'default'
+    ? applyDefaultEmployeeOrder(request)
+    : request.order(sortColumn, { ascending: !sortDescending });
+
+  const { data, error, count } = await ordered.range(from, to);
 
   if (error) {
     throw AppError.internal();
@@ -207,13 +213,21 @@ export async function listEmployees(
   };
 }
 
-export async function lookupEmployees(db: SupabaseClient) {
-  const { data, error } = await db
+export async function lookupEmployees(
+  db: SupabaseClient,
+  options: { role?: Role } = {},
+) {
+  let request = db
     .from('employees')
     .select('id,employee_code,name,designation')
-    .eq('status', 'ACTIVE')
-    .order('name', { ascending: true })
-    .limit(500);
+    .eq('status', 'ACTIVE');
+
+  // e.g. the assistant picker passes role=WORKER: admins never appear.
+  if (options.role) {
+    request = request.eq('role', options.role);
+  }
+
+  const { data, error } = await applyDefaultEmployeeOrder(request).limit(500);
 
   if (error) {
     throw AppError.internal();

@@ -11,7 +11,12 @@ import {
   type VerificationQueueResult,
 } from './repo';
 import type { VerificationQueueQuery } from './schemas';
-import { cancelVisitIncome } from '../worker/visitIncome';
+import {
+  cancelVisitIncome,
+  deleteCreatedVisitIncome,
+  ensureVisitIncome,
+  type VisitIncomeResult,
+} from '../worker/visitIncome';
 
 type ReviewAction =
   | 'APPROVE'
@@ -68,15 +73,38 @@ async function performTransition(
 
   const oldStatus = entry.status;
 
-  await transitionWorkEntry(db, {
-    workEntryId,
-    actorId: auth.employeeId,
-    action,
-    reason,
-  });
+  // The site's visit rate becomes pending income only when the entry is
+  // approved (single, bulk and admin self-approve all come through here).
+  // The income is made first and removed again if the approval fails, so a
+  // failure never leaves half of the changes behind.
+  let visit: VisitIncomeResult | null = null;
 
-  // A rejected or cancelled visit no longer has a visit rate due (a received
-  // payment is left alone).
+  if (action === 'APPROVE') {
+    visit = await ensureVisitIncome(db, auth.employeeId, {
+      id: workEntryId,
+      entryNo: entry.entryNo,
+      siteId: entry.siteId,
+      workDate: entry.workDate,
+    });
+  }
+
+  try {
+    await transitionWorkEntry(db, {
+      workEntryId,
+      actorId: auth.employeeId,
+      action,
+      reason,
+    });
+  } catch (error) {
+    if (visit?.created) {
+      await deleteCreatedVisitIncome(db, visit.id).catch(() => undefined);
+    }
+    throw error;
+  }
+
+  // A rejected or cancelled visit (including an approved one that is cancelled
+  // later) no longer has a visit rate due. Only a PENDING income is cancelled;
+  // received money is left alone.
   if (action === 'REJECT' || action === 'CANCEL') {
     await cancelVisitIncome(
       db,

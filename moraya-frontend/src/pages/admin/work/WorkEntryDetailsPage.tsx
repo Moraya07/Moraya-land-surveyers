@@ -1,8 +1,8 @@
 import { categoryText } from '../../../lib/categories';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
-import { useReturnTo } from '../../../lib/returnTo';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useReturnTo, withReturnTo } from '../../../lib/returnTo';
 
 import { api } from '../../../api/client';
 import { invalidate } from '../../../api/invalidate';
@@ -27,7 +27,9 @@ type DialogAction = 'approve' | ReviewAction | null;
 
 export function WorkEntryDetailsPage() {
   const { id = '' } = useParams();
-  const { back } = useReturnTo('/admin/work');
+  const { back, returnTo } = useReturnTo('/admin/work');
+  const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useT();
   const { can } = useAuth();
   const toast = useToast();
@@ -139,6 +141,20 @@ export function WorkEntryDetailsPage() {
               {isPending && (
                 <>
                   <Button
+                    variant="secondary"
+                    onClick={() =>
+                      navigate(
+                        withReturnTo(
+                          `/admin/work/${id}/edit`,
+                          // Come back to this page, which keeps its own Back target.
+                          withReturnTo(location.pathname, returnTo),
+                        ),
+                      )
+                    }
+                  >
+                    {t('workDetails.actions.edit')}
+                  </Button>
+                  <Button
                     onClick={() => openAction('approve')}
                   >
                     {t('workDetails.actions.approve')}
@@ -175,6 +191,11 @@ export function WorkEntryDetailsPage() {
         <span className="text-xs text-muted">
           {t('workDetails.version')} {detail.version}
         </span>
+        {detail.editedBy && (
+          <span className="inline-flex rounded-full bg-info-soft px-2.5 py-1 text-xs font-medium text-info">
+            {t('workDetails.editedBy')}
+          </span>
+        )}
       </div>
 
       {showReasonBanner && (
@@ -249,6 +270,12 @@ export function WorkEntryDetailsPage() {
               label: t('workDetails.fields.verifiedAt'),
               value: detail.verifiedAt
                 ? formatDateTime(detail.verifiedAt)
+                : null,
+            },
+            {
+              label: t('workDetails.fields.editedBy'),
+              value: detail.editedBy
+                ? `${detail.editedBy.name}${detail.editedAt ? ` · ${formatDateTime(detail.editedAt)}` : ''}`
                 : null,
             },
             {

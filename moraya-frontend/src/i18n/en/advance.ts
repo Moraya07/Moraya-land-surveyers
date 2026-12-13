@@ -19,6 +19,10 @@ const dictionary = {
   'advance.salaryTotal': 'Salary total',
   'advance.monthlyEmpty': 'No salary or advance found.',
   'advance.partial': 'Too many records to total. Narrow the months or pick an employee.',
+  'advance.colSalaryTotal': 'Salary Total',
+  'advance.colAdvanceTotal': 'Advance Total',
+  'advance.payingBalance': 'Paying Balance',
+  'advance.monthTotal': 'Total',
 };
 
 export default dictionary;

@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Briefcase, FileText, Receipt } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { api } from '../../api/client';
 import { useAuth } from '../../api/session';
 import { friendlyError } from '../../api/errors';
-import { Logo, LogoWithName } from '../../components/Logo';
+import { LoginHero } from '../../components/LoginHero';
+import { LogoWithName } from '../../components/Logo';
 import { PublicToolbar } from '../../components/layout/PublicToolbar';
 import { Button } from '../../components/ui/Button';
 import { FormField } from '../../components/ui/fields/FormField';
@@ -182,56 +182,18 @@ export function LoginPage() {
 
   return (
     <main className="min-h-[100dvh] bg-page text-ink lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-      {/* Website view: brand panel beside the form. */}
-      <div className="app-hero-worker hidden flex-col justify-between p-12 text-white lg:flex xl:p-16">
-        <div className="flex items-center gap-3">
-          <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-surface p-2 shadow-pop">
-            <Logo size={40} />
-          </span>
-          <span className="text-sm font-semibold tracking-[0.12em]">
-            MORAYA LAND SURVEYORS
-          </span>
-        </div>
-
-        <div>
-          <h2 className="max-w-[460px] text-[40px] font-bold leading-[1.15] tracking-tight">
-            {t('landing.title')}
-          </h2>
-
-          <p className="mt-4 max-w-[440px] text-base leading-relaxed text-white/80">
-            {t('landing.subtitle')}
-          </p>
-
-          <ul className="mt-8 flex flex-col gap-3">
-            {[
-              { key: 'landing.f1', icon: Briefcase },
-              { key: 'landing.f2', icon: Receipt },
-              { key: 'landing.f3', icon: FileText },
-            ].map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <li key={item.key} className="flex items-center gap-3 text-sm font-medium">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-                    <Icon size={18} aria-hidden="true" />
-                  </span>
-                  {t(`${item.key}.title`)}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <p className="text-xs text-white/60">© Moraya Land Surveyors</p>
-      </div>
-
-      <div className="relative flex min-h-[100dvh] items-center justify-center px-4 pb-[calc(var(--safe-bottom)+3rem)] pt-[calc(var(--safe-top)+5.5rem)] sm:py-12">
+      {/* Form column. On phones the video banner sits above the form. */}
+      <div className="relative flex min-h-[100dvh] flex-col items-center justify-center px-4 pb-[calc(var(--safe-bottom)+3rem)] pt-[calc(var(--safe-top)+5.5rem)] sm:py-12">
         <div className="absolute right-4 top-[calc(var(--safe-top)+1rem)] sm:right-6 sm:top-6">
           <PublicToolbar />
         </div>
 
+        <div className="mb-6 w-full max-w-[400px] lg:hidden">
+          <LoginHero variant="banner" />
+        </div>
+
         <section className="w-full max-w-[400px] rounded-xl border border-line bg-surface p-6 shadow-card max-sm:border-transparent max-sm:bg-transparent max-sm:px-1 max-sm:shadow-none sm:p-8">
-          <div className="mb-7 flex justify-center lg:hidden">
+          <div className="mb-7 flex justify-center">
             <LogoWithName size={52} />
           </div>
 
@@ -392,6 +354,13 @@ export function LoginPage() {
           </>
         )}
         </section>
+      </div>
+
+      {/* Website view: video panel beside the form. */}
+      <div className="hidden p-4 lg:block">
+        <div className="sticky top-4 h-[calc(100dvh-2rem)]">
+          <LoginHero variant="panel" />
+        </div>
       </div>
     </main>
   );

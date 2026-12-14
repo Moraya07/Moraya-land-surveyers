@@ -40,6 +40,7 @@ Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in 
 | 23 | 23_employee_fixed_salary.sql | Update U6: adds `employees.monthly_salary_paise`, `salary_from_month` and `salary_records.is_auto` (fixed salary repeated each month). Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261218000000_employee_fixed_salary.sql` |
 | 24 | 24_backfill_fixed_salary.sql | **Optional manual data fill** (update U6): copies each employee's latest salary into the fixed salary. SELECT first, then UPDATE. Not a migration |
 | 25 | 25_check_joining_after_18.sql | **Read-only check** (update U9): lists employees whose joining date is before their 18th birthday (old data, not changed). Optional commented constraint for new rows only. Not a migration |
+| 26 | 26_employee_can_be_assistant.sql | Update U10: adds `employees.can_be_assistant` (default true). Turn it off for people who must not be picked as an assistant; the main admin can never be one. Same file as `moraya-backend/supabase/migrations/20261219000000_employee_can_be_assistant.sql` |
 | 14 | 14_seed_main_admin.sql | **Edit first**, then run once: creates the first Main Admin |
 | 99 | 99_verify.sql | Optional check: expect 16 tables, 6 functions, RLS on 16 |
 

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext } from '../../types/env';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import {
   getReviewEntryById,
   getWorkEntryDetail,
@@ -24,14 +25,7 @@ type ReviewAction =
   | 'REJECT'
   | 'CANCEL';
 
-export interface BulkApprovalResult {
-  approved: string[];
-  failed: Array<{
-    id: string;
-    code: string;
-    message: string;
-  }>;
-}
+export type BulkApprovalResult = BulkResult;
 
 export async function getVerificationQueue(
   db: SupabaseClient,
@@ -41,13 +35,16 @@ export async function getVerificationQueue(
   return listPendingVerificationRows(db, query);
 }
 
-async function performTransition(
+// Does the whole review (checks, visit income, status change, audit) and
+// returns nothing. Bulk actions use this directly: they do not need the
+// detail, and skipping that read saves 3 database calls per row.
+async function applyTransition(
   db: SupabaseClient,
   auth: AuthContext,
   workEntryId: string,
   action: ReviewAction,
   reason: string | null,
-) {
+): Promise<void> {
   const entry = await getReviewEntryById(db, workEntryId);
 
   if (!entry || entry.status === 'DRAFT') {
@@ -150,6 +147,16 @@ async function performTransition(
     },
     reason,
   });
+}
+
+async function performTransition(
+  db: SupabaseClient,
+  auth: AuthContext,
+  workEntryId: string,
+  action: ReviewAction,
+  reason: string | null,
+) {
+  await applyTransition(db, auth, workEntryId, action, reason);
 
   return getWorkEntryDetail(db, workEntryId);
 }
@@ -213,50 +220,39 @@ export async function cancelWorkEntry(
   );
 }
 
-function getFailure(error: unknown): {
-  code: string;
-  message: string;
-} {
-  if (error instanceof AppError) {
-    return {
-      code: error.code,
-      message: error.message,
-    };
-  }
-
-  return {
-    code: 'INTERNAL_ERROR',
-    message: 'Something went wrong. Please try again.',
-  };
-}
-
 export async function bulkApproveWorkEntries(
   db: SupabaseClient,
   auth: AuthContext,
   ids: string[],
 ): Promise<BulkApprovalResult> {
-  const approved: string[] = [];
-  const failed: BulkApprovalResult['failed'] = [];
+  // One row at a time; one failure does not stop the rest.
+  return runBulk(ids, (id) =>
+    applyTransition(db, auth, id, 'APPROVE', null),
+  );
+}
 
-  // Sequential processing is intentional. One failure must not
-  // prevent the remaining entries from being processed.
-  for (const id of ids) {
-    try {
-      await approveWorkEntry(db, auth, id);
-      approved.push(id);
-    } catch (error) {
-      const failure = getFailure(error);
+export type BulkReviewAction = 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES';
 
-      failed.push({
-        id,
-        code: failure.code,
-        message: failure.message,
-      });
-    }
-  }
-
-  return {
-    approved,
-    failed,
-  };
+/**
+ * Approve, reject or request changes for many entries. Each row goes through
+ * the same code as the single action, so the visit income (made on approval,
+ * cancelled on reject) and the audit entry (one per row) stay identical.
+ * The reason is the same for every row.
+ */
+export async function bulkReviewWorkEntries(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: string[],
+  action: BulkReviewAction,
+  reason: string | null,
+): Promise<BulkApprovalResult> {
+  return runBulk(ids, (id) =>
+    applyTransition(
+      db,
+      auth,
+      id,
+      action,
+      action === 'APPROVE' ? null : reason,
+    ),
+  );
 }

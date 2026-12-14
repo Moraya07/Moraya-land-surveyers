@@ -8,12 +8,14 @@ import { useAuth } from '../../../api/session';
 import { DateText } from '../../../components/data/DateText';
 import { FilterBar } from '../../../components/data/FilterBar';
 import { PageHeader } from '../../../components/data/PageHeader';
+import { useBulkStatus } from '../../../components/data/useBulkStatus';
 import { Pagination } from '../../../components/data/Pagination';
 import { ResponsiveList, type ResponsiveColumn } from '../../../components/data/ResponsiveList';
 import { StatusBadge } from '../../../components/data/StatusBadge';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/fields/Select';
 import { useT } from '../../../i18n';
+import { BULK_HEAVY_BATCH_SIZE } from '../../../lib/bulk';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
@@ -70,7 +72,7 @@ function isSort(value: string): value is (typeof SORT_VALUES)[number] {
 
 export function EmployeesPage() {
   const { t } = useT();
-  const { can } = useAuth();
+  const { can, user, isMainAdmin } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useQueryParams(DEFAULT_PARAMS);
   const debouncedSearch = useDebounced(params.q.trim(), 350);
@@ -97,6 +99,32 @@ export function EmployeesPage() {
 
   const rows = employeesQuery.data?.data ?? [];
   const meta: ListMeta | undefined = employeesQuery.data?.meta;
+
+  // Activate or deactivate many employees. Not yourself, not the main admin,
+  // not a revoked account; a sub admin can only change workers.
+  const bulk = useBulkStatus<EmployeeDto>({
+    prefix: 'employees',
+    allowed: can('employee_management'),
+    resetKey: JSON.stringify(requestParams),
+    path: '/employees/bulk-status',
+    body: ({ ids, action, reason }) => ({
+      ids,
+      action: action === 'ACTIVATE' ? 'REACTIVATE' : 'DEACTIVATE',
+      ...(reason ? { reason } : {}),
+    }),
+    // Each row does a lot of work on the server, so fewer go in one request.
+    size: BULK_HEAVY_BATCH_SIZE,
+    invalidateRoots: ['employees', 'salary', 'dashboard'],
+    isSelectable: (row) =>
+      !employeesQuery.isPlaceholderData &&
+      row.role !== 'MAIN_ADMIN' &&
+      row.status !== 'REVOKED' &&
+      row.id !== user?.employeeId &&
+      (isMainAdmin || row.role === 'WORKER'),
+    eligible: (action, row) =>
+      row.status === (action === 'ACTIVATE' ? 'INACTIVE' : 'ACTIVE'),
+    getName: (row) => `${row.name} · ${formatEmployeeCode(row.employeeCode)}`,
+  });
 
   const hasActiveFilters = Boolean(
     params.q.trim() || status !== 'all' || role !== 'all' || sort !== 'default',
@@ -189,10 +217,10 @@ export function EmployeesPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className={bulk.selecting ? 'space-y-4 pb-24' : 'space-y-4'}>
       <PageHeader fab
         title={t('employees.title')}
-        actions={can('employee_management') ? (
+        actions={can('employee_management') && !bulk.selecting ? (
           <Button
             type="button"
             onClick={() => navigate('/admin/employees/new')}
@@ -239,7 +267,10 @@ export function EmployeesPage() {
         </div>
       </FilterBar>
 
+      {bulk.allowed && <div className="flex justify-end">{bulk.selectButton}</div>}
+
       <ResponsiveList<EmployeeDto>
+        {...bulk.listProps(rows)}
         rows={rows}
         getKey={(employee) => employee.id}
         columns={columns}
@@ -308,6 +339,8 @@ export function EmployeesPage() {
           onChange={(nextPage) => setParams({ page: String(nextPage) })}
         />
       )}
+
+      {bulk.panel(rows)}
     </div>
   );
 }

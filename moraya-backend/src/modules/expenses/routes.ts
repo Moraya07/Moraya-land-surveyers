@@ -8,12 +8,14 @@ import { parseBody, parseParam, parseQuery } from '../../lib/validate';
 import { requirePermission } from '../../middleware/rbac';
 
 import {
+  bulkVoidExpenseBodySchema,
   expenseIdParamSchema,
   expenseListQuerySchema,
   voidExpenseBodySchema,
 } from './schemas';
 
 import {
+  bulkVoidExpenses,
   getExpense,
   getExpenses,
   voidExpense,
@@ -42,6 +44,21 @@ expensesRoutes.get(
         totals: result.totals,
         totalsApproximate: result.totalsApproximate,
       },
+    );
+  },
+);
+
+// POST /api/expenses/bulk-void
+// Up to BULK_BATCH_SIZE expenses; the frontend sends bigger selections in chunks.
+expensesRoutes.post(
+  '/bulk-void',
+  requirePermission('verification'),
+  async (c) => {
+    const body = await parseBody(c, bulkVoidExpenseBodySchema);
+
+    return ok(
+      c,
+      await bulkVoidExpenses(c.var.db, c.var.auth, body.ids, body.reason),
     );
   },
 );

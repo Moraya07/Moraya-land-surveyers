@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AuthContext } from '../../types/env';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import { AppError } from '../../lib/errors';
 import { formatAuditSummary, writeAudit } from '../../lib/audit';
 import { todayIST } from '../../lib/dates';
@@ -136,6 +137,19 @@ export async function deleteAdvance(
   });
 
   return { id };
+}
+
+/**
+ * Deletes many advances, one at a time, through the same code as the single
+ * delete (soft delete and one audit entry per advance). One failure does not
+ * stop the rest.
+ */
+export async function bulkDeleteAdvances(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: string[],
+): Promise<BulkResult> {
+  return runBulk(ids, (id) => deleteAdvance(db, auth, id));
 }
 
 export interface MonthlyTotalRow {

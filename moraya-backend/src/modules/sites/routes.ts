@@ -19,6 +19,7 @@ import {
   siteClientsQuerySchema,
   createSiteSchema,
   updateSiteSchema,
+  bulkSiteStatusSchema,
   updateSiteStatusSchema,
   siteRelatedListQuerySchema,
 } from './schemas';
@@ -28,6 +29,7 @@ import {
   getSite,
   createSite,
   editSite,
+  bulkChangeSiteStatus,
   changeSiteStatus,
   getSiteClients,
   getSiteSummary,
@@ -211,6 +213,26 @@ sitesRoutes.patch(
       c.var.auth,
       siteId,
       input,
+    );
+
+    return ok(c, result);
+  },
+);
+
+// POST /api/sites/bulk-status
+// Up to BULK_BATCH_SIZE sites; the frontend sends bigger selections in chunks.
+sitesRoutes.post(
+  '/bulk-status',
+  requirePermission('site_management'),
+  async (c) => {
+    const input = await parseBody(c, bulkSiteStatusSchema);
+
+    const result = await bulkChangeSiteStatus(
+      c.var.db,
+      c.var.auth,
+      input.ids,
+      input.status,
+      input.reason ?? null,
     );
 
     return ok(c, result);

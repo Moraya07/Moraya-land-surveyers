@@ -20,6 +20,7 @@ const employeeDetails = {
   'employeeDetails.role': 'Role',
   'employeeDetails.status': 'Status',
   'employeeDetails.salaryVisible': 'Can see own salary',
+  'employeeDetails.canBeAssistant': 'Can be picked as assistant',
   'employeeDetails.aadhaar': 'Aadhaar',
   'employeeDetails.createdBy': 'Created by',
   'employeeDetails.createdAt': 'Created on',

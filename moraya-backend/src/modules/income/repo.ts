@@ -210,6 +210,8 @@ export async function listIncomeRows(
   listQuery = listQuery
     .order(sort.column, { ascending: sort.ascending })
     .order('created_at', { ascending: false })
+    // Records can share these values; this keeps the pages stable.
+    .order('id')
     .range(from, to);
 
   totalsQuery = totalsQuery.range(0, 4999);

@@ -8,6 +8,7 @@ import { parseBody, parseParam, parseQuery } from '../../lib/validate';
 import { requirePermission } from '../../middleware/rbac';
 
 import {
+  bulkReceiveIncomeSchema,
   cancelIncomeBodySchema,
   createIncomeBodySchema,
   incomeIdParamSchema,
@@ -16,6 +17,7 @@ import {
 } from './schemas';
 
 import {
+  bulkReceiveIncomes,
   cancelIncome,
   createIncome,
   getIncome,
@@ -63,6 +65,27 @@ incomeRoutes.post(
     );
 
     return created(c, income);
+  },
+);
+
+// POST /api/income/bulk-receive
+// Up to BULK_BATCH_SIZE records; the frontend sends bigger selections in chunks.
+incomeRoutes.post(
+  '/bulk-receive',
+  requirePermission('income_management'),
+  async (c) => {
+    const body = await parseBody(c, bulkReceiveIncomeSchema);
+
+    return ok(
+      c,
+      await bulkReceiveIncomes(
+        c.var.db,
+        c.var.auth,
+        body.ids,
+        body.incomeDate,
+        body.reason,
+      ),
+    );
   },
 );
 

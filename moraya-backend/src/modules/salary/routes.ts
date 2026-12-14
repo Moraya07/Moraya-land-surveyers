@@ -8,6 +8,9 @@ import { parseBody, parseParam, parseQuery } from '../../lib/validate';
 import { requirePermission } from '../../middleware/rbac';
 
 import {
+  bulkFixedSalaryBodySchema,
+  bulkMarkPaidSalarySchema,
+  bulkSalaryReasonSchema,
   cancelSalaryBodySchema,
   createSalaryBodySchema,
   fixedSalaryBodySchema,
@@ -17,6 +20,9 @@ import {
 } from './schemas';
 
 import {
+  bulkCancelSalaries,
+  bulkMarkSalariesPaid,
+  bulkMarkSalariesPending,
   cancelSalary,
   createSalary,
   getSalary,
@@ -24,6 +30,7 @@ import {
   updateSalary,
 } from './service';
 import {
+  bulkSetFixedSalary,
   ensureSalaryRecords,
   listFixedSalaries,
   setFixedSalary,
@@ -94,6 +101,73 @@ salaryRoutes.put(
     return ok(
       c,
       await setFixedSalary(c.var.db, c.var.auth, employeeId, body.monthlySalaryPaise),
+    );
+  },
+);
+
+// POST /api/salary/fixed-bulk
+// The same fixed salary for up to BULK_HEAVY_BATCH_SIZE employees.
+salaryRoutes.post(
+  '/fixed-bulk',
+  requirePermission('salary_management'),
+  async (c) => {
+    const body = await parseBody(c, bulkFixedSalaryBodySchema);
+
+    return ok(
+      c,
+      await bulkSetFixedSalary(
+        c.var.db,
+        c.var.auth,
+        body.employeeIds,
+        body.monthlySalaryPaise,
+      ),
+    );
+  },
+);
+
+// POST /api/salary/bulk-mark-paid
+// Up to BULK_BATCH_SIZE records; the frontend sends bigger selections in chunks.
+salaryRoutes.post(
+  '/bulk-mark-paid',
+  requirePermission('salary_management'),
+  async (c) => {
+    const body = await parseBody(c, bulkMarkPaidSalarySchema);
+
+    return ok(
+      c,
+      await bulkMarkSalariesPaid(
+        c.var.db,
+        c.var.auth,
+        body.ids,
+        body.creditedDate,
+        body.reason,
+      ),
+    );
+  },
+);
+
+salaryRoutes.post(
+  '/bulk-mark-pending',
+  requirePermission('salary_management'),
+  async (c) => {
+    const body = await parseBody(c, bulkSalaryReasonSchema);
+
+    return ok(
+      c,
+      await bulkMarkSalariesPending(c.var.db, c.var.auth, body.ids, body.reason),
+    );
+  },
+);
+
+salaryRoutes.post(
+  '/bulk-cancel',
+  requirePermission('salary_management'),
+  async (c) => {
+    const body = await parseBody(c, bulkSalaryReasonSchema);
+
+    return ok(
+      c,
+      await bulkCancelSalaries(c.var.db, c.var.auth, body.ids, body.reason),
     );
   },
 );

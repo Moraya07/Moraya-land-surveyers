@@ -1,6 +1,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext, SiteStatus } from '../../types/env';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import { AppError, fromSupabaseError } from '../../lib/errors';
 import { categoriesFromRow } from '../../lib/categories';
 import { writeAudit } from '../../lib/audit';
@@ -427,6 +428,23 @@ export async function changeSiteStatus(
     if (error instanceof Error && 'status' in error) throw error;
     throw fromSupabaseError(error as { message: string; code?: string });
   }
+}
+
+/**
+ * Activates or deactivates many sites with one reason. Each goes through
+ * changeSiteStatus, so the reason rule and the audit entry (one per site) are
+ * the same as for a single change. One failure does not stop the rest.
+ */
+export async function bulkChangeSiteStatus(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: string[],
+  status: 'ACTIVE' | 'INACTIVE',
+  reason: string | null,
+): Promise<BulkResult> {
+  return runBulk(ids, (id) =>
+    changeSiteStatus(db, auth, id, { status, ...(reason ? { reason } : {}) }),
+  );
 }
 
 export async function getSiteClients(

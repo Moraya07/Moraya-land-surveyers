@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { dateSchema } from '../../lib/dates';
 import { paiseSchema } from '../../lib/money';
+import { BULK_BATCH_SIZE } from '../../lib/bulk';
 
 const quantitySchema = z.number()
   .positive()
@@ -135,6 +136,25 @@ export const updateInvoiceBodySchema = z.object({
 export const issueInvoiceBodySchema = z.object({}).strict();
 
 export const cancelInvoiceBodySchema = z.object({
+  reason: z.string().trim().min(5).max(300),
+}).strict();
+
+// Bulk issue / cancel. The order of the ids is kept: invoices are numbered in
+// the order they are sent.
+const bulkInvoiceIdsSchema = z
+  .array(z.string().uuid())
+  .min(1)
+  .max(BULK_BATCH_SIZE)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: 'Invoice IDs must be unique.',
+  });
+
+export const bulkIssueInvoiceSchema = z.object({
+  ids: bulkInvoiceIdsSchema,
+}).strict();
+
+export const bulkCancelInvoiceSchema = z.object({
+  ids: bulkInvoiceIdsSchema,
   reason: z.string().trim().min(5).max(300),
 }).strict();
 

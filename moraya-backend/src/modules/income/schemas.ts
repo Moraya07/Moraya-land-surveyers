@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { INCOME_STATUSES } from '../../types/env';
 import { dateSchema } from '../../lib/dates';
+import { BULK_BATCH_SIZE } from '../../lib/bulk';
 import {
   paiseNonNegSchema,
   paiseSchema,
@@ -73,6 +74,19 @@ export const updateIncomeBodySchema = z.object({
 );
 
 export const cancelIncomeBodySchema = z.object({
+  reason: z.string().trim().min(5).max(300),
+}).strict();
+
+// One income date and one reason for every record in the request.
+export const bulkReceiveIncomeSchema = z.object({
+  ids: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(BULK_BATCH_SIZE)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: 'Income IDs must be unique.',
+    }),
+  incomeDate: dateSchema,
   reason: z.string().trim().min(5).max(300),
 }).strict();
 

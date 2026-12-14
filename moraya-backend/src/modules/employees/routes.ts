@@ -12,6 +12,7 @@ import {
 } from '../../middleware/rbac';
 
 import {
+  bulkEmployeeStatusSchema,
   createEmployeeSchema,
   employeeListQuerySchema,
   employeeLookupQuerySchema,
@@ -22,6 +23,7 @@ import {
 } from './schemas';
 
 import {
+  bulkChangeEmployeeStatus,
   changeEmployeeStatus,
   createEmployee,
   editEmployee,
@@ -44,7 +46,8 @@ export const employeesRoutes = new Hono<AppEnv>();
 
 // GET /api/employees/lookup
 // Any authenticated user can access this endpoint.
-// Optional ?role=WORKER keeps only that role (used by the assistant picker).
+// Optional ?role=WORKER keeps only that role.
+// Optional ?forAssistant=true keeps only people who can be an assistant.
 employeesRoutes.get(
   '/lookup',
   requireAuth,
@@ -54,7 +57,11 @@ employeesRoutes.get(
       employeeLookupQuerySchema,
     ) as z.output<typeof employeeLookupQuerySchema>;
 
-    const result = await getEmployeeLookup(c.var.db, query.role);
+    const result = await getEmployeeLookup(
+      c.var.db,
+      query.role,
+      query.forAssistant === 'true',
+    );
 
     return ok(c, result);
   },
@@ -168,6 +175,28 @@ employeesRoutes.get(
     );
 
     c.header('Cache-Control', 'no-store');
+
+    return ok(c, result);
+  },
+);
+
+// POST /api/employees/bulk-status
+// Up to BULK_HEAVY_BATCH_SIZE employees; the frontend sends chunks.
+employeesRoutes.post(
+  '/bulk-status',
+  requireAuth,
+  requirePermission('employee_management'),
+  async (c) => {
+    const input = await parseBody(c, bulkEmployeeStatusSchema);
+
+    const result = await bulkChangeEmployeeStatus(
+      c.env,
+      c.var.db,
+      c.var.auth,
+      input.ids,
+      input.action,
+      input.reason ?? null,
+    );
 
     return ok(c, result);
   },

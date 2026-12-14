@@ -1,9 +1,11 @@
 import { categoryText } from '../../../lib/categories';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { api } from '../../../api/client';
+import { invalidate } from '../../../api/invalidate';
+import { useAuth } from '../../../api/session';
 import type {
   ExpenseCategory,
   ExpenseListItem,
@@ -11,6 +13,8 @@ import type {
   SiteDto,
   VerificationStatus,
 } from '../../../api/types';
+import { BulkActionBar } from '../../../components/data/BulkActionBar';
+import { BulkResultDialog } from '../../../components/data/BulkResultDialog';
 import { DateText } from '../../../components/data/DateText';
 import { FilterBar } from '../../../components/data/FilterBar';
 import { Money } from '../../../components/data/Money';
@@ -22,10 +26,15 @@ import {
 } from '../../../components/data/ResponsiveList';
 import { StatusBadge } from '../../../components/data/StatusBadge';
 import { SummaryStrip } from '../../../components/data/SummaryStrip';
+import { Button } from '../../../components/ui/Button';
+import { ReasonDialog } from '../../../components/ui/ReasonDialog';
+import { useToast } from '../../../components/ui/Toast';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
 import { Select } from '../../../components/ui/fields/Select';
 import { useT } from '../../../i18n';
+import { runInChunks, type BulkResult } from '../../../lib/bulk';
+import { useSelection } from '../../../lib/useSelection';
 import { useDebounced } from '../../../lib/useDebounced';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
@@ -80,8 +89,16 @@ function safePage(value: string): number {
 export function ExpensesPage() {
   const { t } = useT();
   const navigate = useNavigate();
+  const { can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
 
   const [params, setParams] = useQueryParams(DEFAULT_PARAMS);
+  const [selectMode, setSelectMode] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
+  const [failures, setFailures] = useState<BulkResult['failed']>([]);
+  // Numbers kept from the moment of sending: the list reloads afterwards.
+  const [sentNames, setSentNames] = useState(new Map<string, string>());
   const [siteSearch, setSiteSearch] = useState('');
 
   const debouncedQ = useDebounced(params.q.trim(), 350);
@@ -174,6 +191,50 @@ export function ExpensesPage() {
   });
 
   const totals = expensesQuery.data?.meta.totals ?? {};
+
+  // Voiding needs the same permission as the single void.
+  const canVoid = can('verification');
+  const selecting = canVoid && selectMode;
+
+  // Cleared by itself when the page, a filter or the search changes.
+  const selection = useSelection({ resetKey: JSON.stringify(requestParams) });
+
+  const expenseRows = expensesQuery.data?.data ?? [];
+  // Only open expenses can be voided. While the old page is still on screen
+  // its rows must not be ticked.
+  const isVoidable = (row: Pick<ExpenseListItem, 'status'>) =>
+    !expensesQuery.isPlaceholderData &&
+    (row.status === 'VERIFIED' || row.status === 'PENDING_VERIFICATION');
+  const pageIds = expenseRows.filter(isVoidable).map((row) => row.id);
+
+  const voidMutation = useMutation({
+    mutationFn: (input: { ids: string[]; reason: string }) =>
+      // Sent in chunks of the batch size, one after another.
+      runInChunks(input.ids, (part) =>
+        api.post<BulkResult>('/expenses/bulk-void', {
+          ids: part,
+          reason: input.reason,
+        }),
+      ),
+    onSuccess: async (outcome) => {
+      selection.clear();
+      setSelectMode(false);
+      setVoidOpen(false);
+
+      const counts = { done: outcome.done.length, failed: outcome.failed.length };
+
+      if (counts.failed > 0) toast.error(t('expenses.bulkResult', counts));
+      else toast.success(t('expenses.bulkResult', counts));
+
+      setFailures(outcome.failed);
+
+      // The same queries the single void refreshes.
+      await invalidate(queryClient, 'expenses', 'work', 'dashboard');
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : t('errors.generic'));
+    },
+  });
 
   const activeFilters = Boolean(
     params.q.trim() ||
@@ -283,7 +344,7 @@ export function ExpensesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className={selecting ? 'space-y-4 pb-24' : 'space-y-4'}>
       <PageHeader title={t('expenses.title')} />
 
       <SummaryStrip
@@ -409,8 +470,31 @@ export function ExpensesPage() {
         </div>
       </FilterBar>
 
+      {canVoid && (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setSelectMode((value) => !value);
+              selection.clear();
+            }}
+          >
+            {selectMode ? t('common.cancel') : t('expenses.select')}
+          </Button>
+        </div>
+      )}
+
       <ResponsiveList
-        rows={expensesQuery.data?.data ?? []}
+        selectable={selecting}
+        selectedKeys={selection.selectedIds}
+        onToggle={(id, checked) => selection.toggle(id, checked)}
+        onToggleAll={(checked) => {
+          if (checked) selection.selectAll(pageIds);
+          else selection.clear();
+        }}
+        isSelectable={isVoidable}
+        rows={expenseRows}
         getKey={(row) => row.id}
         columns={columns}
         onRowClick={(row) =>
@@ -473,6 +557,60 @@ export function ExpensesPage() {
           }
         />
       )}
+
+      {selecting && pageIds.length > 0 && (
+        <BulkActionBar
+          count={selection.count}
+          onClear={selection.clear}
+          onSelectAll={() => selection.selectAll(pageIds)}
+          allSelected={selection.headerState(pageIds) === 'all'}
+        >
+          <Button
+            variant="danger"
+            disabled={selection.count === 0 || voidMutation.isPending}
+            onClick={() => setVoidOpen(true)}
+          >
+            {t('expenses.bulkVoid')}
+          </Button>
+        </BulkActionBar>
+      )}
+
+      <ReasonDialog
+        open={voidOpen}
+        title={t('expenses.bulkVoidTitle')}
+        message={t('expenses.bulkVoidMessage', { n: selection.count })}
+        label={t('expenseDetails.voidReason')}
+        minLength={5}
+        maxLength={300}
+        confirmLabel={t('expenseDetails.confirmVoid')}
+        danger
+        loading={voidMutation.isPending}
+        error={
+          voidMutation.error instanceof Error
+            ? voidMutation.error.message
+            : undefined
+        }
+        onSubmit={(reason) => {
+          setSentNames(
+            new Map(
+              expenseRows
+                .filter((row) => selection.isSelected(row.id))
+                .map((row) => [row.id, row.expenseNo]),
+            ),
+          );
+          voidMutation.mutate({ ids: selection.selectedIds, reason });
+        }}
+        onClose={() => {
+          if (!voidMutation.isPending) setVoidOpen(false);
+        }}
+      />
+
+      <BulkResultDialog
+        failures={failures}
+        title={t('expenses.bulkFailed')}
+        getLabel={(id) => sentNames.get(id) ?? id}
+        onClose={() => setFailures([])}
+      />
     </div>
   );
 }

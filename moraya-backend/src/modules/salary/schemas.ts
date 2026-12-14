@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { BULK_BATCH_SIZE, BULK_HEAVY_BATCH_SIZE } from '../../lib/bulk';
 import { dateSchema } from '../../lib/dates';
 import {
   paiseNonNegSchema,
@@ -106,6 +107,40 @@ export const fixedSalaryBodySchema = z.object({
 }).strict();
 
 export const cancelSalaryBodySchema = z.object({
+  reason: z.string().trim().min(5).max(300),
+}).strict();
+
+// One amount for many employees. Fewer per request than the other bulk
+// actions: a fixed salary change fills in missing months first.
+export const bulkFixedSalaryBodySchema = z.object({
+  employeeIds: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(BULK_HEAVY_BATCH_SIZE)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: 'Employee IDs must be unique.',
+    }),
+  monthlySalaryPaise: paiseNonNegSchema,
+}).strict();
+
+const bulkSalaryIdsSchema = z
+  .array(z.string().uuid())
+  .min(1)
+  .max(BULK_BATCH_SIZE)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: 'Salary IDs must be unique.',
+  });
+
+// One credited date and one reason for every record in the request.
+export const bulkMarkPaidSalarySchema = z.object({
+  ids: bulkSalaryIdsSchema,
+  creditedDate: dateSchema,
+  reason: z.string().trim().min(5).max(300),
+}).strict();
+
+// Bulk back to Pending and bulk cancel: one reason for every record.
+export const bulkSalaryReasonSchema = z.object({
+  ids: bulkSalaryIdsSchema,
   reason: z.string().trim().min(5).max(300),
 }).strict();
 

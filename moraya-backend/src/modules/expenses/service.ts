@@ -1,6 +1,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext } from '../../types/env';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import type { ExpenseListQuery } from './schemas';
@@ -95,4 +96,18 @@ export async function voidExpense(
   });
 
   return toExpenseListItem(updated);
+}
+
+/**
+ * Voids many expenses with one reason. Each goes through voidExpense, so the
+ * state check and the audit entry (one per expense) are the same as for a
+ * single void. One failure does not stop the rest.
+ */
+export async function bulkVoidExpenses(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: string[],
+  reason: string,
+): Promise<BulkResult> {
+  return runBulk(ids, (id) => voidExpense(db, auth, id, reason));
 }

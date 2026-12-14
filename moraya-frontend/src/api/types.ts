@@ -86,6 +86,7 @@ export interface EmployeeDto {
   role: Role;
   status: EmployeeStatus;
   salaryVisible: boolean;
+  canBeAssistant: boolean;
   photoUpdatedAt?: string | null;
   createdAt: string;
   updatedAt: string;

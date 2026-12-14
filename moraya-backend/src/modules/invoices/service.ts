@@ -6,6 +6,7 @@ import { writeAudit, formatAuditSummary } from '../../lib/audit';
 import { amountInWords } from '../../lib/words';
 import { mulQtyRate } from '../../lib/money';
 import { todayIST } from '../../lib/dates';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import type {
   CreateInvoiceBody,
   InvoiceListQuery,
@@ -492,6 +493,35 @@ export async function cancelInvoice(
   });
 
   return invoice;
+}
+
+/**
+ * Issues many draft invoices. Each one goes through issueInvoiceRecord, so the
+ * checks, the numbering (database function issue_invoice) and the audit entry
+ * are the same as for a single issue. runBulk goes one row at a time in the
+ * order of `ids`, so the numbers follow that order. A row that is not a draft
+ * fails with a message and the rest carry on.
+ */
+export async function bulkIssueInvoices(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: readonly string[],
+): Promise<BulkResult> {
+  return runBulk(ids, (id) => issueInvoiceRecord(db, auth, id));
+}
+
+/**
+ * Cancels many invoices with one reason. Each one goes through cancelInvoice
+ * (draft or issued, nothing paid), so the rules and the audit entry are the
+ * same as for a single cancel.
+ */
+export async function bulkCancelInvoices(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: readonly string[],
+  reason: string,
+): Promise<BulkResult> {
+  return runBulk(ids, (id) => cancelInvoice(db, auth, id, reason));
 }
 
 function asObject(value: unknown): Record<string, unknown> {

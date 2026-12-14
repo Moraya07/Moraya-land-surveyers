@@ -94,11 +94,19 @@ function assertAssistantValid(
     });
   }
 
-  // Only workers can assist. Main admins and sub admins never can, even if
-  // an old entry already has one (it must be changed before it is saved).
-  if (employee.role !== 'WORKER') {
+  // The main admin can never assist, even if an old entry already has one
+  // (it must be changed before it is saved).
+  if (employee.role === 'MAIN_ADMIN') {
     throw AppError.validation({
-      assistantId: ['The assistant must be a worker. Admins cannot be assistants.'],
+      assistantId: ['The main admin cannot be an assistant.'],
+    });
+  }
+
+  // Workers and sub admins can assist unless the switch is turned off on
+  // their profile. A missing value counts as on (older rows).
+  if (employee.can_be_assistant === false) {
+    throw AppError.validation({
+      assistantId: ['This employee cannot be selected as an assistant.'],
     });
   }
 }

@@ -5,6 +5,7 @@ import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { formatInr } from '../../lib/money';
 import { todayIST } from '../../lib/dates';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import type {
   CreateIncomeBody,
   IncomeListQuery,
@@ -265,6 +266,50 @@ export async function updateIncome(
   });
 
   return toIncomeListItem(updated);
+}
+
+/**
+ * Marks many pending or partly received incomes as received. Each row goes
+ * through updateIncome, so the amounts, the invoice lock and the audit entry
+ * are the same as for a single edit.
+ */
+export async function bulkReceiveIncomes(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: readonly string[],
+  incomeDate: string,
+  reason: string,
+): Promise<BulkResult> {
+  // The date is shared by all rows, so a bad one fails the whole request.
+  assertIncomeDateAllowed(incomeDate, 'RECEIVED');
+
+  return runBulk(ids, async (id) => {
+    const existing = await getIncomeRowById(db, id);
+
+    if (!existing) {
+      throw AppError.notFound('Income');
+    }
+
+    if (existing.status === 'RECEIVED') {
+      throw AppError.conflict(
+        'This income is already received.',
+        'INVALID_STATE',
+      );
+    }
+
+    if (existing.status === 'CANCELLED') {
+      throw AppError.conflict(
+        'This income record is cancelled.',
+        'INVALID_STATE',
+      );
+    }
+
+    await updateIncome(db, auth, id, {
+      status: 'RECEIVED',
+      incomeDate,
+      reason,
+    });
+  });
 }
 
 export async function cancelIncome(

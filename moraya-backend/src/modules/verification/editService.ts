@@ -28,7 +28,7 @@ function str(value: unknown): string | null {
  *
  * - Only PENDING_VERIFICATION entries can be edited; the status stays pending.
  * - Same checks as Add Work (site active, date not in the future, no
- *   duplicate, assistant must be an active worker).
+ *   duplicate, assistant must be an active worker or sub admin with the switch on).
  * - Nothing here touches site income, visits or expense totals. Those change
  *   only when the entry is approved, using the final edited values.
  * - Old and new values are written to the audit log.
@@ -77,7 +77,7 @@ export async function editPendingWorkEntry(
     }
   }
 
-  // Same rules as Add Work, including "assistant must be a worker".
+  // Same rules as Add Work, including the assistant rules.
   await validateMergedWork(db, merged.surveyorId, merged, id);
 
   const mapping: Record<string, string> = {

@@ -22,7 +22,29 @@ const dictionary = {
   "salary.notSet": "ठरवलेला नाही",
   "salary.fixedRule": "हा बदल या महिन्यापासून लागू होतो. जुने महिने तसेच राहतात. बंद करण्यासाठी 0 लिहा.",
   "salary.fixedSaved": "ठरलेला पगार जतन झाला.",
-  "salary.fixedSavedKept": "जतन झाले. या महिन्याची नोंद आधीच होती, म्हणून ती बदलली नाही."
+  "salary.fixedSavedKept": "जतन झाले. या महिन्याची नोंद आधीच होती, म्हणून ती बदलली नाही.",
+  "salary.select": "निवडा",
+  "salary.selectMatching": "जुळणाऱ्या सर्व {n} निवडा",
+  "salary.matchingLoading": "मोजत आहे...",
+  "salary.matchingRetry": "पुन्हा मोजा",
+  "salary.markPaid": "पगार दिला",
+  "salary.markPaidTitle": "पगार दिल्याची नोंद करा",
+  "salary.markPaidRecords": "नोंदी",
+  "salary.markPaidAmount": "द्यायची रक्कम",
+  "salary.markPaidReason": "कारण",
+  "salary.markPaidProgress": "{total} पैकी {done} झाले",
+  "salary.bulkResult": "झाले: {done}. झाले नाहीत: {failed}.",
+  "salary.bulkFailed": "झाले नाहीत",
+  "salary.bulkClose": "बंद करा",
+  "salary.bulkSkipped": "निवडलेल्या {n} नोंदी बदलणार नाहीत.",
+  "salary.markPending": "प्रलंबित करा",
+  "salary.markPendingTitle": "पगार पुन्हा प्रलंबित करा",
+  "salary.markPendingAmount": "काढली जाणारी दिलेली रक्कम",
+  "salary.markPendingNote": "दिलेली रक्कम आणि जमा तारीख काढली जाईल.",
+  "salary.bulkCancel": "पगार रद्द करा",
+  "salary.bulkCancelTitle": "पगार नोंदी रद्द करा",
+  "salary.bulkCancelAmount": "पगाराची रक्कम",
+  "salary.bulkCancelNote": "हे परत बदलता येणार नाही. दिलेल्या नोंदीही रद्द होतील."
 };
 
 export default dictionary;

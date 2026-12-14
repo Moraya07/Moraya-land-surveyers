@@ -10,6 +10,7 @@ import { requirePermission } from '../../middleware/rbac';
 import {
   adminEditWorkSchema,
   bulkApproveSchema,
+  bulkReviewSchema,
   verificationEntryIdSchema,
   verificationQueueQuerySchema,
 } from './schemas';
@@ -18,6 +19,7 @@ import { editPendingWorkEntry } from './editService';
 
 import {
   bulkApproveWorkEntries,
+  bulkReviewWorkEntries,
   getVerificationQueue,
 } from './service';
 
@@ -64,6 +66,26 @@ verificationRoutes.post(
       c.var.db,
       c.var.auth,
       body.ids,
+    );
+
+    return ok(c, result);
+  },
+);
+
+// POST /api/verification/bulk-review
+// Approve, reject or request changes for up to BULK_BATCH_SIZE entries.
+verificationRoutes.post(
+  '/bulk-review',
+  requirePermission('verification'),
+  async (c) => {
+    const body = await parseBody(c, bulkReviewSchema);
+
+    const result = await bulkReviewWorkEntries(
+      c.var.db,
+      c.var.auth,
+      body.ids,
+      body.action,
+      body.reason ?? null,
     );
 
     return ok(c, result);

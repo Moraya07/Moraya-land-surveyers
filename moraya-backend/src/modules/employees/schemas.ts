@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { BULK_HEAVY_BATCH_SIZE } from '../../lib/bulk';
 import { ROLES, EMPLOYEE_STATUSES } from '../../types/env';
 import { isValidDate, todayIST } from '../../lib/dates';
 import { JOINING_AFTER_18_MESSAGE, joinsBefore18 } from '../../lib/joiningDate';
@@ -98,6 +99,7 @@ export const createEmployeeSchema = z.object({
   dateOfJoining: dateOfJoiningSchema,
   initialPassword: passwordSchema,
   salaryVisible: z.boolean().default(false),
+  canBeAssistant: z.boolean().default(true),
 }).strict().superRefine((value, ctx) => {
   // Cross-field rule: the joining date cannot be before the 18th birthday.
   if (joinsBefore18(value.dateOfBirth, value.dateOfJoining)) {
@@ -117,6 +119,7 @@ export const updateEmployeeSchema = z.object({
   employeeCode: ignoredEmployeeCode,
   email: emailSchema.optional(),
   salaryVisible: z.boolean().optional(),
+  canBeAssistant: z.boolean().optional(),
   aadhaar: aadhaarSchema.optional(),
 }).strict().superRefine((value, ctx) => {
   // Both dates sent: compare them here. When only one is sent, the service
@@ -145,12 +148,39 @@ export const reactivateEmployeeSchema = z.object({
   reason: z.string().trim().min(5).max(300).optional(),
 }).strict();
 
+// Activate or deactivate many employees. A reason (5 to 300 characters) is
+// required to deactivate, as for a single employee; it is optional to activate.
+export const bulkEmployeeStatusSchema = z
+  .object({
+    ids: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(BULK_HEAVY_BATCH_SIZE)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: 'Employee IDs must be unique.',
+      }),
+    action: z.enum(['DEACTIVATE', 'REACTIVATE']),
+    reason: z.string().trim().min(5).max(300).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.action === 'DEACTIVATE' && !value.reason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reason'],
+        message: 'A reason of 5 to 300 characters is required.',
+      });
+    }
+  });
+
 export const resetEmployeePasswordSchema = z.object({
   newPassword: passwordSchema,
 }).strict();
 
 export const employeeLookupQuerySchema = z.object({
   role: z.enum(ROLES).optional(),
+  // 'true': only people who can be picked as an assistant.
+  forAssistant: z.enum(['true', 'false']).optional(),
 }).strict();
 
 export const employeeIdParamSchema = z.string().uuid();

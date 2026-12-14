@@ -17,7 +17,24 @@ const dictionary = {
   'invoices.site': 'Site',
   'invoices.noSites': 'No matching sites.',
   'invoices.total': 'Total',
-  'invoices.paid': 'Paid'
+  'invoices.paid': 'Paid',
+  'invoices.select': 'Select',
+  'invoices.bulkIssue': 'Issue',
+  'invoices.bulkCancel': 'Cancel invoices',
+  'invoices.bulkClose': 'Close',
+  'invoices.bulkProgress': '{done} of {total} done',
+  'invoices.bulkSkipped': '{n} selected will be skipped.',
+  'invoices.skipNotDraft': 'Only a draft invoice can be issued.',
+  'invoices.skipNotCancellable': 'Only a draft or issued invoice with no payments can be cancelled.',
+  'invoices.issueTitle': 'Issue invoices',
+  'invoices.issueConfirm': 'Issue {n} draft invoices? Each gets the next invoice number, in the order you selected them. An issued invoice cannot be edited.',
+  'invoices.issueResult': 'Issued: {done}. Not done: {failed}.',
+  'invoices.issueFailed': 'Not issued',
+  'invoices.cancelTitle': 'Cancel invoices',
+  'invoices.cancelDescription': '{n} invoices will be marked as cancelled. Enter one reason for all of them (5–300 characters).',
+  'invoices.cancelReason': 'Reason',
+  'invoices.cancelResult': 'Cancelled: {done}. Not done: {failed}.',
+  'invoices.cancelFailed': 'Not cancelled'
 };
 
 export default dictionary;

@@ -23,6 +23,7 @@ export interface EmployeeRow {
   role: Role;
   status: 'ACTIVE' | 'INACTIVE' | 'REVOKED';
   salary_visible: boolean;
+  can_be_assistant: boolean;
   status_reason: string | null;
   created_by: string | null;
   created_at: string;
@@ -43,6 +44,7 @@ export interface EmployeeDto {
   role: Role;
   status: EmployeeRow['status'];
   salaryVisible: boolean;
+  canBeAssistant: boolean;
   photoUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -73,7 +75,7 @@ export interface AuditRow {
 }
 
 const EMPLOYEE_COLUMNS =
-  'id,user_id,employee_code,sr_no,name,aadhaar_enc,aadhaar_hash,aadhaar_last4,email,designation,date_of_birth,date_of_joining,role,status,salary_visible,status_reason,created_by,created_at,updated_at,photo_updated_at';
+  'id,user_id,employee_code,sr_no,name,aadhaar_enc,aadhaar_hash,aadhaar_last4,email,designation,date_of_birth,date_of_joining,role,status,salary_visible,can_be_assistant,status_reason,created_by,created_at,updated_at,photo_updated_at';
 
 function escapeIlike(value: string): string {
   return value.replace(/[\\%_,()]/g, '\\$&');
@@ -93,6 +95,7 @@ export function mapEmployee(row: EmployeeRow): EmployeeDto {
     role: row.role,
     status: row.status,
     salaryVisible: row.salary_visible,
+    canBeAssistant: row.can_be_assistant ?? true,
     photoUpdatedAt: row.photo_updated_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -215,16 +218,23 @@ export async function listEmployees(
 
 export async function lookupEmployees(
   db: SupabaseClient,
-  options: { role?: Role } = {},
+  options: { role?: Role; forAssistant?: boolean } = {},
 ) {
   let request = db
     .from('employees')
     .select('id,employee_code,name,designation')
     .eq('status', 'ACTIVE');
 
-  // e.g. the assistant picker passes role=WORKER: admins never appear.
   if (options.role) {
     request = request.eq('role', options.role);
+  }
+
+  // The assistant picker: workers and sub admins whose "can be assistant"
+  // switch is on. Main admins never appear.
+  if (options.forAssistant) {
+    request = request
+      .in('role', ['WORKER', 'SUB_ADMIN'])
+      .eq('can_be_assistant', true);
   }
 
   const { data, error } = await applyDefaultEmployeeOrder(request).limit(500);
@@ -313,6 +323,7 @@ export async function insertEmployee(
     role: 'WORKER';
     status: 'ACTIVE';
     salary_visible: boolean;
+    can_be_assistant: boolean;
     created_by: string;
   },
 ): Promise<EmployeeRow> {

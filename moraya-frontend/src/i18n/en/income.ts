@@ -14,7 +14,21 @@ const dictionary = {
   "income.sortHighest": "Highest amount",
   "income.sortOldest": "Oldest",
   "income.allClients": "All clients",
-  "income.empty": "No income records found."
+  "income.empty": "No income records found.",
+  "income.select": "Select",
+  "income.selectMatching": "Select all {n} matching",
+  "income.matchingLoading": "Counting...",
+  "income.matchingRetry": "Count again",
+  "income.markReceived": "Mark received",
+  "income.receiveTitle": "Mark income as received",
+  "income.receiveRecords": "Records",
+  "income.receiveAmount": "Amount to be received",
+  "income.receiveDate": "Received date",
+  "income.receiveDateNote": "The income date of these records changes to this date.",
+  "income.receiveReason": "Reason",
+  "income.receiveProgress": "{done} of {total} done",
+  "income.receiveResult": "Received: {done}. Not done: {failed}.",
+  "income.receiveFailed": "Not marked as received"
 };
 
 export default dictionary;

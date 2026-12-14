@@ -14,7 +14,21 @@ const dictionary = {
   "income.sortHighest": "सर्वाधिक रक्कम",
   "income.sortOldest": "जुने",
   "income.allClients": "सर्व ग्राहक",
-  "income.empty": "उत्पन्न नोंदी आढळल्या नाहीत."
+  "income.empty": "उत्पन्न नोंदी आढळल्या नाहीत.",
+  "income.select": "निवडा",
+  "income.selectMatching": "जुळणाऱ्या सर्व {n} निवडा",
+  "income.matchingLoading": "मोजत आहे...",
+  "income.matchingRetry": "पुन्हा मोजा",
+  "income.markReceived": "पैसे मिळाले",
+  "income.receiveTitle": "उत्पन्न मिळाल्याची नोंद करा",
+  "income.receiveRecords": "नोंदी",
+  "income.receiveAmount": "मिळायची रक्कम",
+  "income.receiveDate": "मिळाल्याची तारीख",
+  "income.receiveDateNote": "या नोंदींची उत्पन्न तारीख या तारखेवर बदलेल.",
+  "income.receiveReason": "कारण",
+  "income.receiveProgress": "{total} पैकी {done} झाले",
+  "income.receiveResult": "मिळाले: {done}. झाले नाहीत: {failed}.",
+  "income.receiveFailed": "पैसे मिळाल्याची नोंद झाली नाही"
 };
 
 export default dictionary;

@@ -17,7 +17,24 @@ const dictionary = {
   'invoices.site': 'साइट',
   'invoices.noSites': 'जुळणाऱ्या साइट्स नाहीत.',
   'invoices.total': 'एकूण',
-  'invoices.paid': 'दिलेली रक्कम'
+  'invoices.paid': 'दिलेली रक्कम',
+  'invoices.select': 'निवडा',
+  'invoices.bulkIssue': 'जारी करा',
+  'invoices.bulkCancel': 'चलने रद्द करा',
+  'invoices.bulkClose': 'बंद करा',
+  'invoices.bulkProgress': '{total} पैकी {done} झाले',
+  'invoices.bulkSkipped': 'निवडलेली {n} चलने सोडली जातील.',
+  'invoices.skipNotDraft': 'फक्त मसुदा चलन जारी करता येते.',
+  'invoices.skipNotCancellable': 'पैसे न भरलेले मसुदा किंवा जारी केलेले चलनच रद्द करता येते.',
+  'invoices.issueTitle': 'चलने जारी करा',
+  'invoices.issueConfirm': '{n} मसुदा चलने जारी करायची? तुम्ही निवडलेल्या क्रमाने प्रत्येकाला पुढचा चलन क्रमांक मिळेल. जारी केल्यानंतर चलन संपादित करता येणार नाही.',
+  'invoices.issueResult': 'जारी झाली: {done}. झाली नाहीत: {failed}.',
+  'invoices.issueFailed': 'जारी झाली नाहीत',
+  'invoices.cancelTitle': 'चलने रद्द करा',
+  'invoices.cancelDescription': '{n} चलने रद्द म्हणून चिन्हांकित केली जातील. सर्वांसाठी एकच कारण द्या (५–३०० अक्षरे).',
+  'invoices.cancelReason': 'कारण',
+  'invoices.cancelResult': 'रद्द झाली: {done}. झाली नाहीत: {failed}.',
+  'invoices.cancelFailed': 'रद्द झाली नाहीत'
 };
 
 export default dictionary;

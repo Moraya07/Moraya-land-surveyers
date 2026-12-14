@@ -164,7 +164,9 @@ describe('salary summary cards: Overall and Monthly', () => {
 
     // The cards read without a month filter, so the overall figure sees every month.
     const summaryRead = fake.calls.filter(
-      (c) => c.table === 'salary_records' && c.filters.some(([m, col]) => m === 'order' && col === 'id'),
+      (c) => c.table === 'salary_records' && c.filters.some(([m, col]) => m === 'order' && col === 'id')
+        // The paged list also ends its ordering with id; it is not the card read.
+        && !c.filters.some(([m, col]) => m === 'order' && col === 'created_at'),
     );
     expect(summaryRead.length).toBeGreaterThan(0);
     for (const call of summaryRead) {

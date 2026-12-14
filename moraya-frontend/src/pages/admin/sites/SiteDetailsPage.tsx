@@ -14,6 +14,7 @@ import { Money } from '../../../components/data/Money';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Pagination } from '../../../components/data/Pagination';
 import { ResponsiveList, type ResponsiveColumn } from '../../../components/data/ResponsiveList';
+import { useWorkBulkReview } from '../../../components/work/useWorkBulkReview';
 import { Section } from '../../../components/data/Section';
 import { StatusBadge } from '../../../components/data/StatusBadge';
 import { SummaryStrip } from '../../../components/data/SummaryStrip';
@@ -92,6 +93,10 @@ export function SiteDetailsPage() {
     queryFn: () => api.getList<WorkEntryListItem>(`/sites/${id}/work`, relatedQuery),
     enabled: Boolean(id) && tab === 'work' && canViewWork,
   });
+
+  // Approve, request changes or reject many pending entries of this site.
+  const review = useWorkBulkReview({ resetKey: JSON.stringify([id, relatedQuery]) });
+  const workRows = workQuery.data?.data ?? [];
 
   const expenseQuery = useQuery({
     queryKey: ['sites', 'expenses', id, page],
@@ -549,8 +554,13 @@ export function SiteDetailsPage() {
             />
           </div>
 
+          {review.allowed && (
+            <div className="flex justify-end">{review.selectButton}</div>
+          )}
+
           <ResponsiveList
-            rows={workQuery.data?.data ?? []}
+            {...review.listProps(workRows)}
+            rows={workRows}
             getKey={(row) => row.id}
             columns={workColumns}
             renderCard={(row) => (
@@ -576,6 +586,8 @@ export function SiteDetailsPage() {
             page={page}
             onChange={setPage}
           />
+
+          {review.panel(workRows)}
         </div>
       )}
 

@@ -17,6 +17,9 @@ import type {
 } from '../../../api/types';
 import { useAuth } from '../../../api/session';
 import { Avatar } from '../../../components/data/Avatar';
+import { Checkbox } from '../../../components/ui/fields/Checkbox';
+import { useWorkBulkReview } from '../../../components/work/useWorkBulkReview';
+import { PayAllPending } from '../salary/PayAllPending';
 import { DateText } from '../../../components/data/DateText';
 import { KeyValueList } from '../../../components/data/KeyValueList';
 import { PageHeader } from '../../../components/data/PageHeader';
@@ -53,6 +56,7 @@ const editSchema = z.object({
   dateOfJoining: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   email: z.string().trim().email(),
   salaryVisible: z.boolean(),
+  canBeAssistant: z.boolean(),
   aadhaar: z.string(),
 });
 
@@ -123,6 +127,7 @@ function EditEmployeeDialog({
     dateOfJoining: employee.dateOfJoining,
     email: employee.email,
     salaryVisible: employee.salaryVisible,
+    canBeAssistant: employee.canBeAssistant,
     aadhaar: '',
   }));
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -136,6 +141,7 @@ function EditEmployeeDialog({
         dateOfJoining: employee.dateOfJoining,
         email: employee.email,
         salaryVisible: employee.salaryVisible,
+        canBeAssistant: employee.canBeAssistant,
         aadhaar: '',
       });
       setFieldError(null);
@@ -173,7 +179,7 @@ function EditEmployeeDialog({
     const next = parsed.data;
     const body: Record<string, unknown> = {};
 
-    (['name', 'designation', 'dateOfBirth', 'dateOfJoining', 'email', 'salaryVisible'] as const)
+    (['name', 'designation', 'dateOfBirth', 'dateOfJoining', 'email', 'salaryVisible', 'canBeAssistant'] as const)
       .forEach((key) => {
         if (next[key] !== employee[key]) body[key] = next[key];
       });
@@ -307,6 +313,16 @@ function EditEmployeeDialog({
             label={t('employeeDetails.salaryVisible')}
           />
         </div>
+
+        {employee.role !== 'MAIN_ADMIN' && (
+          <div className="rounded-lg border border-line px-3 py-3">
+            <Switch
+              checked={values.canBeAssistant}
+              onChange={(checked) => set('canBeAssistant', checked)}
+              label={t('employeeDetails.canBeAssistant')}
+            />
+          </div>
+        )}
       </div>
     </Dialog>
   );
@@ -430,6 +446,11 @@ export function EmployeeDetailsPage() {
     ),
     enabled: Boolean(id && employee && activeTab === 'work' && canSeeWork),
   });
+
+  // Approve, request changes or reject many pending entries of this employee.
+  const review = useWorkBulkReview({ resetKey: id });
+  const workRows = workQuery.data?.data ?? [];
+  const reviewablePending = workRows.filter(review.isSelectable).length > 0;
 
   const expensesQuery = useQuery({
     queryKey: ['employees', 'expenses', id],
@@ -676,6 +697,11 @@ export function EmployeeDetailsPage() {
     { label: t('employeeDetails.role'), value: <StatusBadge kind="role" status={employee.role} /> },
     { label: t('employeeDetails.status'), value: <StatusBadge kind="employee" status={employee.status} /> },
     { label: t('employeeDetails.salaryVisible'), value: employee.salaryVisible ? t('common.yes') : t('common.no') },
+    {
+      label: t('employeeDetails.canBeAssistant'),
+      value: employee.canBeAssistant ? t('common.yes') : t('common.no'),
+      hidden: employee.role === 'MAIN_ADMIN',
+    },
     { label: t('employeeDetails.aadhaar'), value: employee.aadhaarMasked },
     { label: t('employeeDetails.createdBy'), value: employee.createdBy?.name ?? '—' },
     { label: t('employeeDetails.createdAt'), value: <DateText value={employee.createdAt} withTime /> },
@@ -783,12 +809,15 @@ export function EmployeeDetailsPage() {
         <Section
           title={t('employeeDetails.work')}
           actions={
-            <Link
-              className="text-sm font-medium text-primary hover:underline"
-              to={`/admin/work?employeeId=${encodeURIComponent(id)}`}
-            >
-              {t('employeeDetails.viewAll')}
-            </Link>
+            <div className="flex items-center gap-3">
+              {review.allowed && (reviewablePending || review.selecting) && review.selectButton}
+              <Link
+                className="text-sm font-medium text-primary hover:underline"
+                to={`/admin/work?employeeId=${encodeURIComponent(id)}`}
+              >
+                {t('employeeDetails.viewAll')}
+              </Link>
+            </div>
           }
         >
           {workQuery.isPending ? (
@@ -798,24 +827,40 @@ export function EmployeeDetailsPage() {
           ) : workQuery.data?.data.length ? (
             <div className="divide-y divide-line">
               {workQuery.data.data.map((item) => (
-                <Link
+                <div
                   key={item.id}
-                  to={`/admin/work/${item.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink">{item.entryNo} · {item.site.name}</p>
-                    <p className="mt-1 text-xs text-muted">
-                      <DateText value={item.workDate} /> · {item.site.clientName}
-                    </p>
-                  </div>
-                  <StatusBadge kind="verification" status={item.status} />
-                </Link>
+                  {review.selecting && (
+                    <Checkbox
+                      checked={review.selection.isSelected(item.id)}
+                      disabled={!review.isSelectable(item)}
+                      onChange={(checked) => review.selection.toggle(item.id, checked)}
+                      label=""
+                      ariaLabel={t('bulk.selectRow')}
+                    />
+                  )}
+                  <Link
+                    to={`/admin/work/${item.id}`}
+                    className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink">{item.entryNo} · {item.site.name}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        <DateText value={item.workDate} /> · {item.site.clientName}
+                      </p>
+                    </div>
+                    <StatusBadge kind="verification" status={item.status} />
+                  </Link>
+                </div>
               ))}
             </div>
           ) : (
             <EmptyState title={t('employeeDetails.noWork')} />
           )}
+
+          {review.panel(workRows)}
+          {review.selecting && <div className="h-20" aria-hidden="true" />}
         </Section>
       )}
 
@@ -866,12 +911,15 @@ export function EmployeeDetailsPage() {
         <Section
           title={t('employeeDetails.salary')}
           actions={
-            <Link
-              className="text-sm font-medium text-primary hover:underline"
-              to={`/admin/salary?employeeId=${encodeURIComponent(id)}`}
-            >
-              {t('employeeDetails.viewAll')}
-            </Link>
+            <div className="flex items-center gap-3">
+              <PayAllPending employeeId={id} />
+              <Link
+                className="text-sm font-medium text-primary hover:underline"
+                to={`/admin/salary?employeeId=${encodeURIComponent(id)}`}
+              >
+                {t('employeeDetails.viewAll')}
+              </Link>
+            </div>
           }
         >
           {salaryQuery.isPending ? (

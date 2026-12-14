@@ -4,6 +4,7 @@ import type { AuthContext, SalaryStatus } from '../../types/env';
 import { AppError } from '../../lib/errors';
 import { writeAudit, formatAuditSummary } from '../../lib/audit';
 import { todayIST } from '../../lib/dates';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import type {
   CreateSalaryBody,
   SalaryListQuery,
@@ -305,6 +306,94 @@ export async function updateSalary(
   });
 
   return toSalaryDto(updated);
+}
+
+/**
+ * Marks many pending or partly paid salaries as fully paid. Each row goes
+ * through updateSalary, so the amounts and the audit entry are the same as
+ * for a single edit.
+ */
+export async function bulkMarkSalariesPaid(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: readonly string[],
+  creditedDate: string,
+  reason: string,
+  now: Date = new Date(),
+): Promise<BulkResult> {
+  // The date is shared by all rows, so a bad one fails the whole request.
+  if (creditedDate > todayIST(now)) {
+    throw AppError.validation({
+      creditedDate: ['Credited date cannot be in the future.'],
+    });
+  }
+
+  return runBulk(ids, async (id) => {
+    const existing = await getSalaryRowById(db, id);
+
+    if (!existing) {
+      throw AppError.notFound('Salary');
+    }
+
+    if (existing.status === 'PAID') {
+      throw AppError.conflict('This salary is already paid.', 'INVALID_STATE');
+    }
+
+    if (existing.status === 'CANCELLED') {
+      throw AppError.conflict(
+        'This salary record is cancelled.',
+        'INVALID_STATE',
+      );
+    }
+
+    await updateSalary(db, auth, id, {
+      status: 'PAID',
+      creditedDate,
+      reason,
+    });
+  });
+}
+
+/**
+ * Puts paid or partly paid salaries back to Pending. updateSalary clears the
+ * paid amount and the credited date and writes the audit entry.
+ */
+export async function bulkMarkSalariesPending(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: readonly string[],
+  reason: string,
+): Promise<BulkResult> {
+  return runBulk(ids, async (id) => {
+    const existing = await getSalaryRowById(db, id);
+
+    if (!existing) {
+      throw AppError.notFound('Salary');
+    }
+
+    if (existing.status === 'PENDING') {
+      throw AppError.conflict('This salary is already pending.', 'INVALID_STATE');
+    }
+
+    if (existing.status === 'CANCELLED') {
+      throw AppError.conflict(
+        'This salary record is cancelled.',
+        'INVALID_STATE',
+      );
+    }
+
+    await updateSalary(db, auth, id, { status: 'PENDING', reason });
+  });
+}
+
+/** Cancels many salaries with one reason, with the same rules as one cancel. */
+export async function bulkCancelSalaries(
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: readonly string[],
+  reason: string,
+): Promise<BulkResult> {
+  return runBulk(ids, (id) => cancelSalary(db, auth, id, reason));
 }
 
 export async function cancelSalary(

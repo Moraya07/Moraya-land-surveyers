@@ -9,6 +9,7 @@ import { useAuth } from '../../../api/session';
 import { DateText } from '../../../components/data/DateText';
 import { FilterBar } from '../../../components/data/FilterBar';
 import { PageHeader } from '../../../components/data/PageHeader';
+import { useBulkStatus } from '../../../components/data/useBulkStatus';
 import { Pagination } from '../../../components/data/Pagination';
 import {
   ResponsiveList,
@@ -94,6 +95,27 @@ export function SitesPage() {
   });
 
   const rows = sitesQuery.data?.data ?? [];
+
+  // Activate or deactivate many sites. Deactivating needs one reason, saved
+  // for every site. A completed site cannot be activated without a reason, so
+  // it is reported as not done (activate it from its own page).
+  const bulk = useBulkStatus<SiteDto>({
+    prefix: 'sites',
+    allowed: canManageSites,
+    resetKey: JSON.stringify(requestParams),
+    path: '/sites/bulk-status',
+    body: ({ ids, action, reason }) => ({
+      ids,
+      status: action === 'ACTIVATE' ? 'ACTIVE' : 'INACTIVE',
+      ...(reason ? { reason } : {}),
+    }),
+    invalidateRoots: ['sites', 'dashboard'],
+    // While the old page is still on screen its rows must not be ticked.
+    isSelectable: () => !sitesQuery.isPlaceholderData,
+    eligible: (action, row) =>
+      action === 'ACTIVATE' ? row.status !== 'ACTIVE' : row.status !== 'INACTIVE',
+    getName: (row) => row.name,
+  });
   const meta: ListMeta | undefined = sitesQuery.data?.meta;
 
   const hasActiveFilters = Boolean(
@@ -172,10 +194,10 @@ export function SitesPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className={bulk.selecting ? 'space-y-4 pb-24' : 'space-y-4'}>
       <PageHeader fab
         title={t('sites.title')}
-        actions={canManageSites ? (
+        actions={canManageSites && !bulk.selecting ? (
           <Button
             type="button"
             onClick={() => navigate('/admin/sites/new')}
@@ -229,7 +251,10 @@ export function SitesPage() {
         </p>
       )}
 
+      {bulk.allowed && <div className="flex justify-end">{bulk.selectButton}</div>}
+
       <ResponsiveList<SiteDto>
+        {...bulk.listProps(rows)}
         rows={rows}
         getKey={(site) => site.id}
         columns={columns}
@@ -301,6 +326,8 @@ export function SitesPage() {
           onChange={(nextPage) => setParams({ page: String(nextPage) })}
         />
       )}
+
+      {bulk.panel(rows)}
     </div>
   );
 }

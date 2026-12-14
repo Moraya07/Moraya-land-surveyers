@@ -26,5 +26,5 @@ export default {
   "wAdd.workerPlaceholder": "Select employee",
   "wAdd.you": "(You)",
   "wAdd.expenseAdmin": "Expense (for this employee)",
-  "wAdd.assistantNotWorker": "Assistant must be an active worker. Please choose another or clear it.",
+  "wAdd.assistantNotWorker": "This person cannot be the assistant. Please choose another or clear it.",
 };

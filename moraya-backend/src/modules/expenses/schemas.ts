@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { BULK_BATCH_SIZE } from '../../lib/bulk';
 import {
   EXPENSE_CATEGORIES,
   VERIFICATION_STATUSES,
@@ -40,6 +41,18 @@ export const expenseListQuerySchema = z.object({
 );
 
 export const voidExpenseBodySchema = z.object({
+  reason: z.string().trim().min(5).max(300),
+}).strict();
+
+// One reason for every expense in the request.
+export const bulkVoidExpenseBodySchema = z.object({
+  ids: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(BULK_BATCH_SIZE)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: 'Expense IDs must be unique.',
+    }),
   reason: z.string().trim().min(5).max(300),
 }).strict();
 

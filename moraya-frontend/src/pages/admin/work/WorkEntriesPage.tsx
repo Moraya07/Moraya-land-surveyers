@@ -10,6 +10,7 @@ import { Money } from '../../../components/data/Money';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Pagination } from '../../../components/data/Pagination';
 import { ResponsiveList, type ResponsiveColumn } from '../../../components/data/ResponsiveList';
+import { useWorkBulkReview } from '../../../components/work/useWorkBulkReview';
 import { StatusBadge } from '../../../components/data/StatusBadge';
 import { Button } from '../../../components/ui/Button';
 import { DateInput } from '../../../components/ui/fields/DateInput';
@@ -125,6 +126,13 @@ export function WorkEntriesPage() {
     placeholderData: (previous) => previous,
   });
 
+  // Approve, request changes or reject many pending entries. The selection is
+  // cleared by itself when the page, a filter or the search changes.
+  const review = useWorkBulkReview({ resetKey: JSON.stringify(requestParams) });
+  const workRows = workQuery.data?.data ?? [];
+  // While the old page is still on screen its rows must not be ticked.
+  const reviewRows = workQuery.isPlaceholderData ? [] : workRows;
+
   const employees = employeesQuery.data ?? [];
 
   const siteItems = useMemo(() => {
@@ -221,11 +229,11 @@ export function WorkEntriesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className={review.selecting ? 'space-y-4 pb-24' : 'space-y-4'}>
       <PageHeader
         fab
         title={t('work.title')}
-        actions={(
+        actions={review.selecting ? undefined : (
           <Button type="button" onClick={() => navigate('/admin/work/new')}>
             {t('wAdd.title')}
           </Button>
@@ -311,8 +319,13 @@ export function WorkEntriesPage() {
         </div>
       </FilterBar>
 
+      {review.allowed && (
+        <div className="flex justify-end">{review.selectButton}</div>
+      )}
+
       <ResponsiveList
-        rows={workQuery.data?.data ?? []}
+        {...review.listProps(reviewRows)}
+        rows={workRows}
         getKey={(row) => row.id}
         columns={columns}
         onRowClick={(row) => navigate(`/admin/work/${row.id}`)}
@@ -355,6 +368,8 @@ export function WorkEntriesPage() {
           onChange={(nextPage) => setParams({ page: String(nextPage) })}
         />
       )}
+
+      {review.panel(reviewRows)}
     </div>
   );
 }

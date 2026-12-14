@@ -22,7 +22,29 @@ const dictionary = {
   "salary.notSet": "Not set",
   "salary.fixedRule": "This changes this month and later months. Old months stay the same. Enter 0 to stop.",
   "salary.fixedSaved": "Fixed salary saved.",
-  "salary.fixedSavedKept": "Saved. This month already had an entry, so it was not changed."
+  "salary.fixedSavedKept": "Saved. This month already had an entry, so it was not changed.",
+  "salary.select": "Select",
+  "salary.selectMatching": "Select all {n} matching",
+  "salary.matchingLoading": "Counting...",
+  "salary.matchingRetry": "Count again",
+  "salary.markPaid": "Mark paid",
+  "salary.markPaidTitle": "Mark salaries as paid",
+  "salary.markPaidRecords": "Records",
+  "salary.markPaidAmount": "Amount to be paid",
+  "salary.markPaidReason": "Reason",
+  "salary.markPaidProgress": "{done} of {total} done",
+  "salary.bulkResult": "Done: {done}. Not done: {failed}.",
+  "salary.bulkFailed": "Not done",
+  "salary.bulkClose": "Close",
+  "salary.bulkSkipped": "{n} selected records will not change.",
+  "salary.markPending": "Back to Pending",
+  "salary.markPendingTitle": "Move salaries back to Pending",
+  "salary.markPendingAmount": "Paid amount to remove",
+  "salary.markPendingNote": "The paid amount and credited date will be cleared.",
+  "salary.bulkCancel": "Cancel salary",
+  "salary.bulkCancelTitle": "Cancel salaries",
+  "salary.bulkCancelAmount": "Salary amount",
+  "salary.bulkCancelNote": "This cannot be undone. Paid records are cancelled too."
 };
 
 export default dictionary;

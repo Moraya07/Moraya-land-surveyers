@@ -10,6 +10,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AuthContext } from '../../types/env';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import { AppError, fromSupabaseError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { todayIST } from '../../lib/dates';
@@ -335,6 +336,22 @@ export async function setFixedSalary(
   });
 
   return { monthlySalaryPaise: amountPaise, thisMonth };
+}
+
+/**
+ * Sets the same fixed salary for many employees. Each one goes through
+ * setFixedSalary, so the rules for this month and the audit entry (one per
+ * employee) are the same as for a single change. One failure (for example an
+ * inactive employee) does not stop the rest.
+ */
+export async function bulkSetFixedSalary(
+  db: SupabaseClient,
+  auth: AuthContext,
+  employeeIds: string[],
+  amountPaise: number,
+  now: Date = new Date(),
+): Promise<BulkResult> {
+  return runBulk(employeeIds, (id) => setFixedSalary(db, auth, id, amountPaise, now));
 }
 
 /** Before an employee is deactivated: create the months they were active for. */

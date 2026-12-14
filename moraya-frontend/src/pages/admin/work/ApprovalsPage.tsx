@@ -12,16 +12,19 @@ import { EmptyState, ErrorState, SkeletonCards } from '../../../components/data/
 import { Money } from '../../../components/data/Money';
 import { PageHeader } from '../../../components/data/PageHeader';
 import { Pagination } from '../../../components/data/Pagination';
+import { BulkActionBar } from '../../../components/data/BulkActionBar';
+import { BulkResultDialog } from '../../../components/data/BulkResultDialog';
 import { StatusBadge } from '../../../components/data/StatusBadge';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { Dialog } from '../../../components/ui/Dialog';
 import { Checkbox } from '../../../components/ui/fields/Checkbox';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { SearchSelect } from '../../../components/ui/fields/SearchSelect';
 import { useT } from '../../../i18n';
 import { useToast } from '../../../components/ui/Toast';
 import { useDebounced } from '../../../lib/useDebounced';
+import { runInChunks, type BulkResult } from '../../../lib/bulk';
+import { useSelection } from '../../../lib/useSelection';
 import { useQueryParams } from '../../../lib/useQueryParams';
 import { ReasonDialog } from '../../../components/ui/ReasonDialog';
 import { formatEmployeeCode } from '../../../lib/employeeCode';
@@ -42,12 +45,9 @@ interface QueueItem extends WorkEntryListItem {
   canVerify: boolean;
 }
 
-interface BulkResult {
-  approved: string[];
-  failed: { id: string; code: string; message: string }[];
-}
-
 type ReviewAction = 'approve' | 'request-changes' | 'reject';
+
+type BulkAction = 'APPROVE' | 'REQUEST_CHANGES' | 'REJECT';
 
 function safePage(value: string): number {
   const parsed = Number(value);
@@ -66,10 +66,12 @@ export function ApprovalsPage() {
   const [siteSearch, setSiteSearch] = useState('');
   const debouncedSiteSearch = useDebounced(siteSearch.trim(), 300);
   const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [target, setTarget] = useState<QueueItem | null>(null);
   const [action, setAction] = useState<ReviewAction | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkReasonAction, setBulkReasonAction] = useState<
+    'REQUEST_CHANGES' | 'REJECT' | null
+  >(null);
   const [bulkFailures, setBulkFailures] = useState<BulkResult['failed']>([]);
 
   const page = safePage(params.page);
@@ -118,6 +120,11 @@ export function ApprovalsPage() {
     }),
     [params.siteId, params.employeeId, params.from, params.to, page],
   );
+
+  // Cleared by itself when the page or a filter changes.
+  const selection = useSelection({
+    resetKey: JSON.stringify(requestParams),
+  });
 
   const queueQuery = useQuery({
     queryKey: ['approvals', 'list', requestParams],
@@ -173,19 +180,39 @@ export function ApprovalsPage() {
   });
 
   const bulkMutation = useMutation({
-    mutationFn: (ids: string[]) =>
-      api.post<BulkResult>('/verification/bulk-approve', { ids }),
-    onSuccess: async (result) => {
-      setSelectedIds([]);
+    mutationFn: (input: {
+      ids: string[];
+      action: BulkAction;
+      reason?: string;
+    }) =>
+      // Sent in chunks of the batch size, one after another.
+      runInChunks(input.ids, (part) =>
+        api.post<BulkResult>('/verification/bulk-review', {
+          ids: part,
+          action: input.action,
+          ...(input.reason ? { reason: input.reason } : {}),
+        }),
+      ),
+    onSuccess: async (result, variables) => {
+      selection.clear();
       setSelectMode(false);
       setBulkConfirmOpen(false);
+      setBulkReasonAction(null);
 
-      toast.success(
-        t('approvals.result', {
-          approved: result.approved.length,
-          failed: result.failed.length,
-        }),
-      );
+      const text =
+        variables.action === 'APPROVE'
+          ? 'approvals.result'
+          : variables.action === 'REJECT'
+            ? 'approvals.resultRejected'
+            : 'approvals.resultChanges';
+
+      const counts = { done: result.done.length, failed: result.failed.length };
+
+      if (counts.failed > 0) {
+        toast.error(t(text, counts));
+      } else {
+        toast.success(t(text, counts));
+      }
 
       setBulkFailures(result.failed);
 
@@ -203,14 +230,6 @@ export function ApprovalsPage() {
       );
     },
   });
-
-  function toggleSelected(id: string, checked: boolean) {
-    setSelectedIds((current) =>
-      checked
-        ? [...current, id].slice(0, 10)
-        : current.filter((value) => value !== id),
-    );
-  }
 
   function beginAction(entry: QueueItem, nextAction: ReviewAction) {
     setTarget(entry);
@@ -234,24 +253,24 @@ export function ApprovalsPage() {
     });
   }
 
-  const selectedCanVerifyCount = rows.filter(
-    (row) => row.canVerify,
-  ).length;
+  // Rows that can be ticked. The admin's own entries, if they cannot be
+  // verified, stay visible but are not selectable.
+  const selectableIds = rows
+    .filter((row) => row.canVerify)
+    .map((row) => row.id);
 
   const stop = (event: SyntheticEvent) => event.stopPropagation();
 
   function renderCheckbox(entry: QueueItem) {
     if (!selectMode || !entry.canVerify) return null;
 
-    const isSelected = selectedIds.includes(entry.id);
-    const atLimit = selectedIds.length >= 10 && !isSelected;
+    const isSelected = selection.isSelected(entry.id);
 
     return (
       <div onClick={stop} onKeyDown={stop}>
         <Checkbox
           checked={isSelected}
-          onChange={(checked) => toggleSelected(entry.id, checked)}
-          disabled={atLimit}
+          onChange={(checked) => selection.toggle(entry.id, checked)}
           label=""
         />
       </div>
@@ -434,7 +453,7 @@ export function ApprovalsPage() {
             variant={selectMode ? 'secondary' : 'primary'}
             onClick={() => {
               setSelectMode((value) => !value);
-              setSelectedIds([]);
+              selection.clear();
             }}
           >
             {selectMode ? t('common.cancel') : t('approvals.select')}
@@ -512,10 +531,6 @@ export function ApprovalsPage() {
       </div>
       </MobileFilters>
 
-      {selectMode && (
-        <p className="text-xs text-muted">{t('approvals.limit')}</p>
-      )}
-
       {queueQuery.isPending ? (
         <SkeletonCards count={5} />
       ) : queueQuery.error ? (
@@ -540,22 +555,37 @@ export function ApprovalsPage() {
         />
       )}
 
-      {selectMode && selectedCanVerifyCount > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom))] z-30 border-t border-line bg-surface/95 p-3 shadow-lg backdrop-blur-xl lg:bottom-0 lg:pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-          <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
-            <p className="text-sm font-medium text-ink">
-              {t('approvals.selected', { n: selectedIds.length })}
-            </p>
+      {selectMode && selectableIds.length > 0 && (
+        <BulkActionBar
+          count={selection.count}
+          onClear={selection.clear}
+          onSelectAll={() => selection.selectAll(selectableIds)}
+          allSelected={selection.headerState(selectableIds) === 'all'}
+        >
+          <Button
+            disabled={selection.count === 0 || bulkMutation.isPending}
+            loading={bulkMutation.isPending}
+            onClick={() => setBulkConfirmOpen(true)}
+          >
+            {t('approvals.approveSelected')}
+          </Button>
 
-            <Button
-              disabled={selectedIds.length === 0 || bulkMutation.isPending}
-              loading={bulkMutation.isPending}
-              onClick={() => setBulkConfirmOpen(true)}
-            >
-              {t('approvals.approveSelected')}
-            </Button>
-          </div>
-        </div>
+          <Button
+            variant="secondary"
+            disabled={selection.count === 0 || bulkMutation.isPending}
+            onClick={() => setBulkReasonAction('REQUEST_CHANGES')}
+          >
+            {t('approvals.requestChanges')}
+          </Button>
+
+          <Button
+            variant="danger"
+            disabled={selection.count === 0 || bulkMutation.isPending}
+            onClick={() => setBulkReasonAction('REJECT')}
+          >
+            {t('approvals.reject')}
+          </Button>
+        </BulkActionBar>
       )}
 
       <ConfirmDialog
@@ -610,11 +640,16 @@ export function ApprovalsPage() {
         open={bulkConfirmOpen}
         title={t('approvals.bulkConfirmTitle')}
         message={t('approvals.bulkConfirmMessage', {
-          n: selectedIds.length,
+          n: selection.count,
         })}
         confirmLabel={t('approvals.approveSelected')}
         loading={bulkMutation.isPending}
-        onConfirm={() => bulkMutation.mutate(selectedIds)}
+        onConfirm={() =>
+          bulkMutation.mutate({
+            ids: selection.selectedIds,
+            action: 'APPROVE',
+          })
+        }
         onClose={() => {
           if (!bulkMutation.isPending) {
             setBulkConfirmOpen(false);
@@ -622,25 +657,49 @@ export function ApprovalsPage() {
         }}
       />
 
-      <Dialog
-        open={bulkFailures.length > 0}
-        onClose={() => setBulkFailures([])}
+      <ReasonDialog
+        open={bulkReasonAction !== null}
+        title={
+          bulkReasonAction === 'REJECT'
+            ? t('approvals.bulkRejectTitle')
+            : t('approvals.bulkChangesTitle')
+        }
+        message={t('approvals.bulkReasonMessage', { n: selection.count })}
+        label={t('approvals.reason')}
+        minLength={5}
+        maxLength={500}
+        confirmLabel={
+          bulkReasonAction === 'REJECT'
+            ? t('approvals.reject')
+            : t('approvals.requestChanges')
+        }
+        danger={bulkReasonAction === 'REJECT'}
+        loading={bulkMutation.isPending}
+        error={
+          bulkMutation.error instanceof Error
+            ? bulkMutation.error.message
+            : undefined
+        }
+        onSubmit={(reason) => {
+          if (bulkReasonAction) {
+            bulkMutation.mutate({
+              ids: selection.selectedIds,
+              action: bulkReasonAction,
+              reason,
+            });
+          }
+        }}
+        onClose={() => {
+          if (!bulkMutation.isPending) setBulkReasonAction(null);
+        }}
+      />
+
+      <BulkResultDialog
+        failures={bulkFailures}
         title={t('approvals.failedTitle')}
-      >
-        <div className="space-y-3">
-          {bulkFailures.map((failure) => (
-            <div
-              key={failure.id}
-              className="rounded border border-line p-3"
-            >
-              <p className="font-medium">
-                {rowById.get(failure.id)?.entryNo ?? failure.id}
-              </p>
-              <p className="text-sm text-muted">{failure.message}</p>
-            </div>
-          ))}
-        </div>
-      </Dialog>
+        getLabel={(id) => rowById.get(id)?.entryNo ?? id}
+        onClose={() => setBulkFailures([])}
+      />
     </div>
   );
 }

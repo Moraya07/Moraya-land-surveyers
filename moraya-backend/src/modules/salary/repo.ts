@@ -230,6 +230,8 @@ export async function listSalaryRows(
   listQuery = listQuery
     .order(sort.column, { ascending: sort.ascending })
     .order('created_at', { ascending: false })
+    // Records made together share created_at; this keeps the pages stable.
+    .order('id')
     .range(from, to);
 
   totalsQuery = totalsQuery

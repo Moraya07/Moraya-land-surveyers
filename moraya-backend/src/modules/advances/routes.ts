@@ -9,10 +9,12 @@ import { requirePermission } from '../../middleware/rbac';
 import {
   advanceIdParamSchema,
   advanceListQuerySchema,
+  bulkDeleteAdvanceSchema,
   createAdvanceBodySchema,
   updateAdvanceBodySchema,
 } from './schemas';
 import {
+  bulkDeleteAdvances,
   createAdvance,
   deleteAdvance,
   getAdvance,
@@ -45,6 +47,12 @@ advanceRoutes.get('/monthly-summary', guard, async (c) => {
     totals: result.totals,
     totalsApproximate: result.totalsApproximate,
   });
+});
+
+// POST /api/advances/bulk-delete
+advanceRoutes.post('/bulk-delete', guard, async (c) => {
+  const body = await parseBody(c, bulkDeleteAdvanceSchema);
+  return ok(c, await bulkDeleteAdvances(c.var.db, c.var.auth, body.ids));
 });
 
 advanceRoutes.post('/', guard, async (c) => {

@@ -14,6 +14,8 @@ const ME = '33333333-3333-4333-8333-333333333333';
 const WORKER = '44444444-4444-4444-8444-444444444444';
 const MAIN = '55555555-5555-4555-8555-555555555555';
 const SUB = '66666666-6666-4666-8666-666666666666';
+const NO_ASSIST = '77777777-7777-4777-8777-777777777777';
+const SUB_OFF = '88888888-8888-4888-8888-888888888888';
 const SITE = '11111111-1111-4111-8111-111111111111';
 const WORK_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -22,7 +24,12 @@ const ROLE_OF: Record<string, string> = {
   [WORKER]: 'WORKER',
   [MAIN]: 'MAIN_ADMIN',
   [SUB]: 'SUB_ADMIN',
+  [NO_ASSIST]: 'WORKER',
+  [SUB_OFF]: 'SUB_ADMIN',
 };
+
+// People whose "can be assistant" switch is off.
+const SWITCH_OFF = new Set([NO_ASSIST, SUB_OFF]);
 
 const auth = {
   employeeId: ME,
@@ -60,7 +67,12 @@ function workRow(assistantId: string | null) {
 function employeeFor(call: FakeCall) {
   const idFilter = call.filters.find((f) => f[0] === 'eq' && f[1] === 'id');
   const id = String(idFilter?.[2] ?? '');
-  return { id, status: 'ACTIVE', role: ROLE_OF[id] ?? 'WORKER' };
+  return {
+    id,
+    status: 'ACTIVE',
+    role: ROLE_OF[id] ?? 'WORKER',
+    can_be_assistant: !SWITCH_OFF.has(id),
+  };
 }
 
 function responder(existingAssistant: string | null = null) {
@@ -87,36 +99,65 @@ const input = {
   workTime: '09:30',
 };
 
-describe('assistant must be a worker', () => {
-  it.each([
-    ['main admin', MAIN],
-    ['sub admin', SUB],
-  ])('create rejects a %s as assistant and saves nothing', async (_n, id) => {
+describe('who can be an assistant', () => {
+  it('create rejects the main admin as assistant and saves nothing', async () => {
     const { db, calls } = createFakeDb(responder());
 
     await expect(
-      createWork(db, auth, { ...input, assistantId: id }),
+      createWork(db, auth, { ...input, assistantId: MAIN }),
     ).rejects.toMatchObject({
       status: 422,
       code: 'VALIDATION_ERROR',
-      fieldErrors: { assistantId: [expect.stringContaining('worker')] },
+      fieldErrors: { assistantId: [expect.stringContaining('main admin')] },
     });
 
     expect(calls.some((c) => c.op === 'insert')).toBe(false);
     expect(calls.some((c) => c.table === 'rpc:transition_work_entry')).toBe(false);
   });
 
-  it('create accepts a worker as assistant', async () => {
+  it.each([
+    ['worker', NO_ASSIST],
+    ['sub admin', SUB_OFF],
+  ])('create rejects a %s whose switch is off', async (_n, id) => {
     const { db, calls } = createFakeDb(responder());
 
-    await createWork(db, auth, { ...input, assistantId: WORKER });
+    await expect(
+      createWork(db, auth, { ...input, assistantId: id }),
+    ).rejects.toMatchObject({
+      status: 422,
+      fieldErrors: { assistantId: [expect.stringContaining('cannot be selected')] },
+    });
 
-    const insert = calls.find((c) => c.table === 'work_entries' && c.op === 'insert');
-    expect(insert?.payload).toMatchObject({ assistant_id: WORKER });
+    expect(calls.some((c) => c.op === 'insert')).toBe(false);
   });
 
-  it('admin adding work for someone cannot pick an admin as assistant', async () => {
-    const { db } = createFakeDb(responder());
+  it.each([
+    ['worker', WORKER],
+    ['sub admin', SUB],
+  ])('create accepts a %s as assistant', async (_n, id) => {
+    const { db, calls } = createFakeDb(responder());
+
+    await createWork(db, auth, { ...input, assistantId: id });
+
+    const insert = calls.find((c) => c.table === 'work_entries' && c.op === 'insert');
+    expect(insert?.payload).toMatchObject({ assistant_id: id });
+  });
+
+  it('a row without the switch value counts as allowed (older data)', async () => {
+    const { db } = createFakeDb((call) => {
+      if (call.table === 'employees') {
+        const { can_be_assistant: _omit, ...row } = employeeFor(call);
+        return { data: row };
+      }
+      return responder()(call);
+    });
+
+    await expect(
+      createWork(db, auth, { ...input, assistantId: WORKER }),
+    ).resolves.toBeDefined();
+  });
+
+  it('admin adding work for someone can pick a sub admin but not the main admin', async () => {
     const admin = {
       employeeId: MAIN,
       name: 'Admin',
@@ -124,32 +165,40 @@ describe('assistant must be a worker', () => {
       permissions: [],
     } as unknown as AuthContext;
 
+    const ok = createFakeDb(responder());
     await expect(
-      createWork(db, admin, { ...input, surveyorId: WORKER, assistantId: SUB }),
+      createWork(ok.db, admin, { ...input, surveyorId: WORKER, assistantId: SUB }),
+    ).resolves.toBeDefined();
+
+    const bad = createFakeDb(responder());
+    await expect(
+      createWork(bad.db, admin, { ...input, surveyorId: WORKER, assistantId: MAIN }),
     ).rejects.toMatchObject({ status: 422 });
   });
 
-  it('edit rejects changing the assistant to an admin', async () => {
+  it('edit rejects changing the assistant to the main admin', async () => {
     const { db, calls } = createFakeDb(responder());
 
     await expect(
-      updateWorkEntry(db, auth, WORK_ID, { assistantId: SUB }),
+      updateWorkEntry(db, auth, WORK_ID, { assistantId: MAIN }),
     ).rejects.toMatchObject({ status: 422 });
 
     expect(calls.some((c) => c.table === 'work_entries' && c.op === 'update')).toBe(false);
   });
 
-  it('edit accepts changing the assistant to a worker', async () => {
-    const { db, calls } = createFakeDb(responder(MAIN));
+  it('edit accepts changing the assistant to a sub admin or a worker', async () => {
+    for (const id of [SUB, WORKER]) {
+      const { db, calls } = createFakeDb(responder(MAIN));
 
-    await updateWorkEntry(db, auth, WORK_ID, { assistantId: WORKER });
+      await updateWorkEntry(db, auth, WORK_ID, { assistantId: id });
 
-    const update = calls.find((c) => c.table === 'work_entries' && c.op === 'update');
-    expect(update?.payload).toMatchObject({ assistant_id: WORKER });
+      const update = calls.find((c) => c.table === 'work_entries' && c.op === 'update');
+      expect(update?.payload).toMatchObject({ assistant_id: id });
+    }
   });
 
-  it('old entry with an admin assistant cannot be saved again unchanged', async () => {
-    const { db, calls } = createFakeDb(responder(MAIN));
+  it('old entry whose assistant was turned off cannot be saved again unchanged', async () => {
+    const { db, calls } = createFakeDb(responder(NO_ASSIST));
 
     await expect(
       updateWorkEntry(db, auth, WORK_ID, { remarks: 'only the note changed' }),
@@ -158,7 +207,7 @@ describe('assistant must be a worker', () => {
     expect(calls.some((c) => c.table === 'work_entries' && c.op === 'update')).toBe(false);
   });
 
-  it('old entry with an admin assistant cannot be submitted until it is changed', async () => {
+  it('old entry with the main admin as assistant cannot be submitted until it is changed', async () => {
     const { db, calls } = createFakeDb(responder(MAIN));
 
     await expect(submitWork(db, auth, WORK_ID)).rejects.toMatchObject({ status: 422 });
@@ -166,8 +215,8 @@ describe('assistant must be a worker', () => {
     expect(calls.some((c) => c.table === 'rpc:transition_work_entry')).toBe(false);
   });
 
-  it('old entry with a worker assistant can still be submitted', async () => {
-    const { db, calls } = createFakeDb(responder(WORKER));
+  it('old entry with an allowed sub admin assistant can be submitted', async () => {
+    const { db, calls } = createFakeDb(responder(SUB));
 
     await submitWork(db, auth, WORK_ID);
 
@@ -186,6 +235,17 @@ describe('employee lookup role option', () => {
     expect(filters).toContainEqual(['eq', 'role', 'WORKER']);
   });
 
+  it('forAssistant keeps workers and sub admins with the switch on', async () => {
+    const { db, calls } = createFakeDb(() => ({ data: [] }));
+
+    await lookupEmployees(db, { forAssistant: true });
+
+    const filters = calls[0]?.filters ?? [];
+    expect(filters).toContainEqual(['eq', 'status', 'ACTIVE']);
+    expect(filters).toContainEqual(['in', 'role', ['WORKER', 'SUB_ADMIN']]);
+    expect(filters).toContainEqual(['eq', 'can_be_assistant', true]);
+  });
+
   it('has no role filter by default (other pickers keep everyone)', async () => {
     const { db, calls } = createFakeDb(() => ({ data: [] }));
 
@@ -198,5 +258,7 @@ describe('employee lookup role option', () => {
     expect(employeeLookupQuerySchema.safeParse({ role: 'WORKER' }).success).toBe(true);
     expect(employeeLookupQuerySchema.safeParse({}).success).toBe(true);
     expect(employeeLookupQuerySchema.safeParse({ role: 'BOSS' }).success).toBe(false);
+    expect(employeeLookupQuerySchema.safeParse({ forAssistant: 'true' }).success).toBe(true);
+    expect(employeeLookupQuerySchema.safeParse({ forAssistant: 'maybe' }).success).toBe(false);
   });
 });

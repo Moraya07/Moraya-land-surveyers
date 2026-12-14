@@ -175,10 +175,11 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, ad
 
   const allEmployees = employeeQuery.data ?? [];
 
-  // Assistants: active workers only. Main admins and sub admins never appear.
+  // Assistants: active workers and sub admins whose "can be assistant" switch
+  // is on. The main admin never appears.
   const workerQuery = useQuery({
-    queryKey: ['lookup', 'employees', 'WORKER'],
-    queryFn: () => api.get<EmployeePick[]>('/employees/lookup?role=WORKER'),
+    queryKey: ['lookup', 'employees', 'assistants'],
+    queryFn: () => api.get<EmployeePick[]>('/employees/lookup?forAssistant=true'),
     staleTime: 300_000,
   });
   const workers = workerQuery.data ?? [];
@@ -219,9 +220,10 @@ export function WorkEntryForm({ mode, entry, presetSiteId, adminMode = false, ad
   const siteId = watch('siteId');
   const surveyorId = watch('surveyorId');
 
-  // The assistant must be a worker, and not the person the work is for.
-  // An old entry may already have someone else (an admin); show that person
-  // as it is, but saving is blocked until the assistant is changed.
+  // The assistant must be on the allowed list, and not the person the work is
+  // for. An old entry may already have someone who is no longer allowed (the
+  // main admin, or a person whose switch was turned off); show that person as
+  // it is, but saving is blocked until the assistant is changed.
   const legacyAssistant =
     entry?.assistant && !workers.some((w) => w.id === entry.assistant?.id)
       ? {

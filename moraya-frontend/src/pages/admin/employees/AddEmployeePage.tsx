@@ -85,6 +85,7 @@ function buildEmployeeSchema(t: (key: string) => string) {
       ),
 
     salaryVisible: z.boolean(),
+    canBeAssistant: z.boolean(),
   }).superRefine((value, ctx) => {
     // The joining date cannot be before the 18th birthday.
     if (joinsBefore18(value.dateOfBirth, value.dateOfJoining)) {
@@ -110,6 +111,7 @@ const defaultValues: EmployeeFormValues = {
   dateOfJoining: today,
   initialPassword: '',
   salaryVisible: false,
+  canBeAssistant: true,
 };
 
 function formatAadhaarInput(value: string): string {
@@ -495,6 +497,21 @@ export function AddEmployeePage() {
                 checked={field.value}
                 onChange={field.onChange}
                 label={t('employeeAdd.salaryVisible')}
+              />
+            )}
+          />
+        </div>
+
+        <div className="rounded-lg border border-line bg-surface px-4 py-3">
+          <Controller
+            control={control}
+            name="canBeAssistant"
+            render={({ field }) => (
+              <Switch
+                id="employee-can-be-assistant"
+                checked={field.value}
+                onChange={field.onChange}
+                label={t('employeeAdd.canBeAssistant')}
               />
             )}
           />

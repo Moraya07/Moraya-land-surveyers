@@ -1039,3 +1039,12 @@ create unique index if not exists salary_records_auto_month_uq
   where is_auto;
 
 notify pgrst, 'reload schema';
+
+-- ===== 26_employee_can_be_assistant.sql =====
+-- U10: per-employee switch for being picked as an assistant (default on).
+-- Safe to re-run. Run BEFORE deploying the backend.
+
+alter table public.employees
+  add column if not exists can_be_assistant boolean not null default true;
+
+notify pgrst, 'reload schema';

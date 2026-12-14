@@ -57,7 +57,7 @@ describe('insertWithNextCode (parallel creates)', () => {
     user_id: 'u', name: 'A', aadhaar_enc: 'x', aadhaar_hash: 'h', aadhaar_last4: '1234',
     email: 'a@b.c', designation: 'Surveyor', date_of_birth: '1990-01-01',
     date_of_joining: '2024-01-01', role: 'WORKER' as const, status: 'ACTIVE' as const,
-    salary_visible: false, created_by: 'admin',
+    salary_visible: false, can_be_assistant: true, created_by: 'admin',
   };
 
   function makeDb(initial: string[]) {

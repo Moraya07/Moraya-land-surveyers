@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { BULK_BATCH_SIZE } from '../../lib/bulk';
 import { dateSchema, timeSchema } from '../../lib/dates';
 import { workerExpenseSchema } from '../worker/schemas';
 
@@ -28,17 +29,40 @@ export const verificationReasonSchema = z.object({
 
 export const approveBodySchema = z.object({});
 
+const bulkIdsSchema = z
+  .array(z.string().uuid())
+  .min(1)
+  .max(BULK_BATCH_SIZE)
+  .superRefine((ids, ctx) => {
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Work entry IDs must be unique.',
+      });
+    }
+  });
+
 export const bulkApproveSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1).max(10),
-}).superRefine((value, ctx) => {
-  if (new Set(value.ids).size !== value.ids.length) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['ids'],
-      message: 'Work entry IDs must be unique.',
-    });
-  }
+  ids: bulkIdsSchema,
 });
+
+// One review action for many entries. The reason is applied to every entry
+// and is required (5 to 500 characters) for reject and request changes.
+export const bulkReviewSchema = z
+  .object({
+    ids: bulkIdsSchema,
+    action: z.enum(['APPROVE', 'REJECT', 'REQUEST_CHANGES']),
+    reason: z.string().trim().min(5).max(500).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.action !== 'APPROVE' && !value.reason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reason'],
+        message: 'A reason of 5 to 500 characters is required.',
+      });
+    }
+  });
 
 // Admin edit of a pending entry: the same fields as the worker edit, plus
 // the surveyor. Send only what changed.
@@ -64,3 +88,6 @@ export type VerificationReasonInput =
 
 export type BulkApproveInput =
   z.infer<typeof bulkApproveSchema>;
+
+export type BulkReviewInput =
+  z.infer<typeof bulkReviewSchema>;

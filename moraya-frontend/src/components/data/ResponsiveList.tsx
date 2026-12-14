@@ -1,5 +1,8 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, SyntheticEvent } from 'react';
+import { useT } from '../../i18n';
 import { cn } from '../../lib/cn';
+import { headerState } from '../../lib/selection';
+import { Checkbox } from '../ui/fields/Checkbox';
 import { EmptyState, ErrorState, SkeletonCards, SkeletonRows } from './States';
 
 export interface ResponsiveColumn<T> {
@@ -29,7 +32,22 @@ export interface ResponsiveListProps<T> {
     action?: ReactNode;
   };
   className?: string;
+  /** Turns on a checkbox column (table) and a corner checkbox (cards). */
+  selectable?: boolean;
+  selectedKeys?: readonly string[];
+  onToggle?: (key: string, checked: boolean) => void;
+  /** The header checkbox. `checked` is true when it should select every
+   *  selectable row of this page, false when it should clear them. */
+  onToggleAll?: (checked: boolean) => void;
+  /** Rows that return false cannot be ticked. Default: every row can. */
+  isSelectable?: (row: T) => boolean;
 }
+
+// Width of the checkbox column, counted in the table's smallest width.
+const SELECT_COLUMN_WIDTH = 48;
+
+// A click or key press on a checkbox must not open the row.
+const stopRow = (event: SyntheticEvent) => event.stopPropagation();
 
 function handleRowKeyDown<T>(
   event: KeyboardEvent<HTMLTableRowElement>,
@@ -55,7 +73,14 @@ export function ResponsiveList<T>({
   onRetry,
   empty,
   className,
+  selectable = false,
+  selectedKeys = [],
+  onToggle,
+  onToggleAll,
+  isSelectable,
 }: ResponsiveListProps<T>) {
+  const { t } = useT();
+
   if (loading) {
     return (
       <div className={className}>
@@ -89,6 +114,31 @@ export function ResponsiveList<T>({
     );
   }
 
+  const canSelect = (row: T) => !isSelectable || isSelectable(row);
+
+  const selectableKeys = selectable
+    ? rows.filter(canSelect).map(getKey)
+    : [];
+
+  const header = headerState(selectableKeys, selectedKeys);
+
+  function renderCheckbox(row: T) {
+    const key = getKey(row);
+    const enabled = canSelect(row);
+
+    return (
+      <div onClick={stopRow} onKeyDown={stopRow}>
+        <Checkbox
+          checked={enabled && selectedKeys.includes(key)}
+          disabled={!enabled}
+          onChange={(checked) => onToggle?.(key, checked)}
+          label=""
+          ariaLabel={t('bulk.selectRow')}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={cn('min-w-0', className)}>
       <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface lg:block">
@@ -96,14 +146,30 @@ export function ResponsiveList<T>({
           className="w-full border-collapse text-left text-sm"
           style={{
             // Columns keep their width; a narrow screen scrolls sideways.
-            minWidth: columns.reduce(
-              (sum, column) => sum + (column.minWidth ?? 110),
-              0,
-            ),
+            minWidth:
+              columns.reduce(
+                (sum, column) => sum + (column.minWidth ?? 110),
+                0,
+              ) + (selectable ? SELECT_COLUMN_WIDTH : 0),
           }}
         >
           <thead className="bg-page">
             <tr className="border-b border-line">
+              {selectable && (
+                <th
+                  scope="col"
+                  className="w-12 px-4 py-3 align-middle"
+                >
+                  <Checkbox
+                    checked={header === 'all'}
+                    indeterminate={header === 'some'}
+                    disabled={selectableKeys.length === 0}
+                    onChange={(checked) => onToggleAll?.(checked)}
+                    label=""
+                    ariaLabel={t('bulk.selectAllRows')}
+                  />
+                </th>
+              )}
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -135,6 +201,11 @@ export function ResponsiveList<T>({
                     'cursor-pointer hover:bg-neutral-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
                 )}
               >
+                {selectable && (
+                  <td className="w-12 px-4 py-3 align-middle">
+                    {renderCheckbox(row)}
+                  </td>
+                )}
                 {columns.map((column) => (
                   <td
                     key={column.key}
@@ -175,11 +246,17 @@ export function ResponsiveList<T>({
             }}
             tabIndex={onRowClick ? 0 : undefined}
             className={cn(
-              'min-w-0 rounded-xl border border-line bg-surface p-3.5',
+              'relative min-w-0 rounded-xl border border-line bg-surface p-3.5',
+              selectable && 'pr-12',
               onRowClick &&
                 'press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
             )}
           >
+            {selectable && (
+              <div className="absolute right-2 top-2">
+                {renderCheckbox(row)}
+              </div>
+            )}
             {renderCard(row)}
           </div>
         ))}

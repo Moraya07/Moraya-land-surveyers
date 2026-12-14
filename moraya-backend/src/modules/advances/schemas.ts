@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BULK_BATCH_SIZE } from '../../lib/bulk';
 import { dateSchema } from '../../lib/dates';
 import { paiseSchema } from '../../lib/money';
 
@@ -59,3 +60,16 @@ export const updateAdvanceBodySchema = z
 export type AdvanceListQuery = z.infer<typeof advanceListQuerySchema>;
 export type CreateAdvanceBody = z.infer<typeof createAdvanceBodySchema>;
 export type UpdateAdvanceBody = z.infer<typeof updateAdvanceBodySchema>;
+
+// Bulk delete: up to BULK_BATCH_SIZE advances; the frontend sends chunks.
+export const bulkDeleteAdvanceSchema = z
+  .object({
+    ids: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(BULK_BATCH_SIZE)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: 'Advance IDs must be unique.',
+      }),
+  })
+  .strict();

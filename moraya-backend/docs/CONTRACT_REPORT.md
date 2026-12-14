@@ -19,7 +19,7 @@ Not runtime-verified: run `npm run typecheck`, `npm test`, `npm run lint` and th
 | GET /api/sites/:id/work, /:id/expenses | work_expense_view or verification | PASS |
 | GET /api/sites/:id/income | income_management | PASS |
 | GET /api/work-entries, /:id | work_expense_view or verification | PASS |
-| GET /api/verification/queue; POST /bulk-approve (max 10) | verification | PASS |
+| GET /api/verification/queue; POST /bulk-approve and /bulk-review (max 5 per request) | verification | PASS |
 | POST /api/work-entries/:id/approve, request-changes, reject, cancel | verification | PASS |
 | GET /api/expenses, /:id | work_expense_view or verification | PASS |
 | POST /api/expenses/:id/void | verification | PASS |

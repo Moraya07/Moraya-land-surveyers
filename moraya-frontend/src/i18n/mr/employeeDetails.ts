@@ -20,6 +20,7 @@ const employeeDetails = {
   'employeeDetails.role': 'भूमिका',
   'employeeDetails.status': 'स्थिती',
   'employeeDetails.salaryVisible': 'स्वतःचा पगार पाहू शकतो',
+  'employeeDetails.canBeAssistant': 'सहाय्यक म्हणून निवडता येते',
   'employeeDetails.aadhaar': 'Aadhaar',
   'employeeDetails.createdBy': 'तयार करणारे',
   'employeeDetails.createdAt': 'तयार केल्याची तारीख',

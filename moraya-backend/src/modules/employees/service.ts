@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthContext, Env } from '../../types/env';
 import { getAdminClient } from '../../lib/supabase';
+import { runBulk, type BulkResult } from '../../lib/bulk';
 import { AppError } from '../../lib/errors';
 import { writeAudit } from '../../lib/audit';
 import { nextEmployeeCode } from '../../lib/employeeCode';
@@ -105,8 +106,12 @@ export async function getEmployees(
 export async function getEmployeeLookup(
   db: SupabaseClient,
   role?: 'MAIN_ADMIN' | 'SUB_ADMIN' | 'WORKER',
+  forAssistant = false,
 ) {
-  return lookupEmployees(db, role ? { role } : {});
+  return lookupEmployees(db, {
+    ...(role ? { role } : {}),
+    ...(forAssistant ? { forAssistant: true } : {}),
+  });
 }
 
 export async function getEmployee(
@@ -218,6 +223,7 @@ export async function createEmployee(
       role: 'WORKER',
       status: 'ACTIVE',
       salary_visible: input.salaryVisible,
+      can_be_assistant: input.canBeAssistant,
       created_by: auth.employeeId,
     });
   } catch (error) {
@@ -241,6 +247,7 @@ export async function createEmployee(
       role: employee.role,
       status: employee.status,
       salaryVisible: employee.salary_visible,
+      canBeAssistant: employee.can_be_assistant,
     },
   });
 
@@ -311,6 +318,11 @@ export async function editEmployee(
       column: 'salary_visible',
       auditKey: 'salaryVisible',
     },
+    {
+      inputKey: 'canBeAssistant',
+      column: 'can_be_assistant',
+      auditKey: 'canBeAssistant',
+    },
   ];
 
   const existingValues: Record<string, unknown> = {
@@ -320,6 +332,7 @@ export async function editEmployee(
     dateOfJoining: existing.date_of_joining,
     email: existing.email,
     salaryVisible: existing.salary_visible,
+    canBeAssistant: existing.can_be_assistant,
   };
 
   for (const field of fieldMap) {
@@ -516,6 +529,28 @@ export async function changeEmployeeStatus(
   });
 
   return getEmployeeDetail(db, employeeId);
+}
+
+/**
+ * Activates or deactivates many employees. Each one goes through
+ * changeEmployeeStatus, so every rule (not yourself, not the main admin, only
+ * active ones can be deactivated, only the main admin can reactivate a revoked
+ * one) and the audit entry (one per employee) are the same as for a single
+ * change. One failure does not stop the rest.
+ */
+export async function bulkChangeEmployeeStatus(
+  env: Env,
+  db: SupabaseClient,
+  auth: AuthContext,
+  ids: string[],
+  action: 'DEACTIVATE' | 'REACTIVATE',
+  reason: string | null,
+): Promise<BulkResult> {
+  const single = action === 'DEACTIVATE' ? 'deactivate' : 'reactivate';
+
+  return runBulk(ids, (id) =>
+    changeEmployeeStatus(env, db, auth, id, single, reason ?? undefined),
+  );
 }
 
 export async function resetEmployeePassword(

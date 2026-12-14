@@ -64,6 +64,8 @@ export function SalaryBulkDialog({
   const open = action !== null;
   const text = TEXT[action ?? 'PAID'];
   const needsDate = action === 'PAID';
+  // Only a cancel needs a reason; marking paid or back to pending does not.
+  const needsReason = action === 'CANCEL';
 
   useEffect(() => {
     if (open) {
@@ -76,8 +78,7 @@ export function SalaryBulkDialog({
   const valid =
     count > 0 &&
     (!needsDate || (Boolean(creditedDate) && creditedDate <= todayISO())) &&
-    trimmed.length >= 5 &&
-    trimmed.length <= 300;
+    (!needsReason || (trimmed.length >= 5 && trimmed.length <= 300));
 
   return (
     <Dialog
@@ -135,18 +136,20 @@ export function SalaryBulkDialog({
           </FormField>
         )}
 
-        <FormField label={t('salary.markPaidReason')} htmlFor="mark-paid-reason">
-          <Textarea
-            id="mark-paid-reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={300}
-            rows={3}
-            showCount
-            disabled={loading}
-          />
-          <p className="mt-1 text-xs text-muted">{t('validation.minLength', { n: 5 })}</p>
-        </FormField>
+        {needsReason && (
+          <FormField label={t('salary.markPaidReason')} htmlFor="mark-paid-reason">
+            <Textarea
+              id="mark-paid-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={300}
+              rows={3}
+              showCount
+              disabled={loading}
+            />
+            <p className="mt-1 text-xs text-muted">{t('validation.minLength', { n: 5 })}</p>
+          </FormField>
+        )}
 
         {loading && (
           <p className="text-sm text-muted" role="status">

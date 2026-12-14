@@ -138,7 +138,7 @@ export function IncomePage() {
   const allMatchingSelected = matching.every((row) => selection.isSelected(row.id));
 
   const receiveMutation = useMutation({
-    mutationFn: (input: { ids: string[]; incomeDate: string; reason: string }) =>
+    mutationFn: (input: { ids: string[]; incomeDate: string }) =>
       // Sent in chunks of the batch size, one after another.
       runInChunks(
         input.ids,
@@ -146,7 +146,6 @@ export function IncomePage() {
           api.post<BulkResult>('/income/bulk-receive', {
             ids,
             incomeDate: input.incomeDate,
-            reason: input.reason,
           }),
         { onProgress: setProcessed },
       ),

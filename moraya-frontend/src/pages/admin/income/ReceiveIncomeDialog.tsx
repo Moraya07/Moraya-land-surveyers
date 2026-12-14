@@ -5,7 +5,6 @@ import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
 import { DateInput } from '../../../components/ui/fields/DateInput';
 import { FormField } from '../../../components/ui/fields/FormField';
-import { Textarea } from '../../../components/ui/fields/Textarea';
 import { useT } from '../../../i18n';
 import { todayISO } from '../../../lib/format';
 
@@ -18,7 +17,7 @@ export interface ReceiveIncomeDialogProps {
   loading: boolean;
   /** Records sent so far, while the chunks are going. */
   processed: number;
-  onSubmit: (values: { incomeDate: string; reason: string }) => void;
+  onSubmit: (values: { incomeDate: string }) => void;
   /** Must keep the same identity between renders (the Dialog depends on it). */
   onClose: () => void;
 }
@@ -34,22 +33,15 @@ export function ReceiveIncomeDialog({
 }: ReceiveIncomeDialogProps) {
   const { t } = useT();
   const [incomeDate, setIncomeDate] = useState(todayISO);
-  const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (open) {
       setIncomeDate(todayISO());
-      setReason('');
     }
   }, [open]);
 
-  const trimmed = reason.trim();
   const valid =
-    count > 0 &&
-    Boolean(incomeDate) &&
-    incomeDate <= todayISO() &&
-    trimmed.length >= 5 &&
-    trimmed.length <= 300;
+    count > 0 && Boolean(incomeDate) && incomeDate <= todayISO();
 
   return (
     <Dialog
@@ -66,7 +58,7 @@ export function ReceiveIncomeDialog({
             type="button"
             disabled={!valid || loading}
             loading={loading}
-            onClick={() => onSubmit({ incomeDate, reason: trimmed })}
+            onClick={() => onSubmit({ incomeDate })}
           >
             {t('income.markReceived')}
           </Button>
@@ -97,19 +89,6 @@ export function ReceiveIncomeDialog({
             disabled={loading}
           />
           <p className="text-xs text-muted">{t('income.receiveDateNote')}</p>
-        </FormField>
-
-        <FormField label={t('income.receiveReason')} htmlFor="receive-reason">
-          <Textarea
-            id="receive-reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={300}
-            rows={3}
-            showCount
-            disabled={loading}
-          />
-          <p className="mt-1 text-xs text-muted">{t('validation.minLength', { n: 5 })}</p>
         </FormField>
 
         {loading && (

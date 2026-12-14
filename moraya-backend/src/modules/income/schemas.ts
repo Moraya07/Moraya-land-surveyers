@@ -87,7 +87,8 @@ export const bulkReceiveIncomeSchema = z.object({
       message: 'Income IDs must be unique.',
     }),
   incomeDate: dateSchema,
-  reason: z.string().trim().min(5).max(300),
+  // Optional: marking received needs no reason.
+  reason: z.string().trim().min(5).max(300).optional(),
 }).strict();
 
 export type IncomeListQuery = z.infer<typeof incomeListQuerySchema>;

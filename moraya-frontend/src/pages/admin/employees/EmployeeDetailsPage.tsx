@@ -17,8 +17,6 @@ import type {
 } from '../../../api/types';
 import { useAuth } from '../../../api/session';
 import { Avatar } from '../../../components/data/Avatar';
-import { Checkbox } from '../../../components/ui/fields/Checkbox';
-import { useWorkBulkReview } from '../../../components/work/useWorkBulkReview';
 import { PayAllPending } from '../salary/PayAllPending';
 import { DateText } from '../../../components/data/DateText';
 import { KeyValueList } from '../../../components/data/KeyValueList';
@@ -447,11 +445,6 @@ export function EmployeeDetailsPage() {
     enabled: Boolean(id && employee && activeTab === 'work' && canSeeWork),
   });
 
-  // Approve, request changes or reject many pending entries of this employee.
-  const review = useWorkBulkReview({ resetKey: id });
-  const workRows = workQuery.data?.data ?? [];
-  const reviewablePending = workRows.filter(review.isSelectable).length > 0;
-
   const expensesQuery = useQuery({
     queryKey: ['employees', 'expenses', id],
     queryFn: () => api.getList<ExpenseListItem>(
@@ -809,15 +802,12 @@ export function EmployeeDetailsPage() {
         <Section
           title={t('employeeDetails.work')}
           actions={
-            <div className="flex items-center gap-3">
-              {review.allowed && (reviewablePending || review.selecting) && review.selectButton}
-              <Link
-                className="text-sm font-medium text-primary hover:underline"
-                to={`/admin/work?employeeId=${encodeURIComponent(id)}`}
-              >
-                {t('employeeDetails.viewAll')}
-              </Link>
-            </div>
+            <Link
+              className="text-sm font-medium text-primary hover:underline"
+              to={`/admin/work?employeeId=${encodeURIComponent(id)}`}
+            >
+              {t('employeeDetails.viewAll')}
+            </Link>
           }
         >
           {workQuery.isPending ? (
@@ -827,40 +817,24 @@ export function EmployeeDetailsPage() {
           ) : workQuery.data?.data.length ? (
             <div className="divide-y divide-line">
               {workQuery.data.data.map((item) => (
-                <div
+                <Link
                   key={item.id}
-                  className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                  to={`/admin/work/${item.id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
-                  {review.selecting && (
-                    <Checkbox
-                      checked={review.selection.isSelected(item.id)}
-                      disabled={!review.isSelectable(item)}
-                      onChange={(checked) => review.selection.toggle(item.id, checked)}
-                      label=""
-                      ariaLabel={t('bulk.selectRow')}
-                    />
-                  )}
-                  <Link
-                    to={`/admin/work/${item.id}`}
-                    className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink">{item.entryNo} · {item.site.name}</p>
-                      <p className="mt-1 text-xs text-muted">
-                        <DateText value={item.workDate} /> · {item.site.clientName}
-                      </p>
-                    </div>
-                    <StatusBadge kind="verification" status={item.status} />
-                  </Link>
-                </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{item.entryNo} · {item.site.name}</p>
+                    <p className="mt-1 text-xs text-muted">
+                      <DateText value={item.workDate} /> · {item.site.clientName}
+                    </p>
+                  </div>
+                  <StatusBadge kind="verification" status={item.status} />
+                </Link>
               ))}
             </div>
           ) : (
             <EmptyState title={t('employeeDetails.noWork')} />
           )}
-
-          {review.panel(workRows)}
-          {review.selecting && <div className="h-20" aria-hidden="true" />}
         </Section>
       )}
 

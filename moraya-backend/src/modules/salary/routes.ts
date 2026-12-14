@@ -10,6 +10,7 @@ import { requirePermission } from '../../middleware/rbac';
 import {
   bulkFixedSalaryBodySchema,
   bulkMarkPaidSalarySchema,
+  bulkMarkPendingSalarySchema,
   bulkSalaryReasonSchema,
   cancelSalaryBodySchema,
   createSalaryBodySchema,
@@ -150,7 +151,7 @@ salaryRoutes.post(
   '/bulk-mark-pending',
   requirePermission('salary_management'),
   async (c) => {
-    const body = await parseBody(c, bulkSalaryReasonSchema);
+    const body = await parseBody(c, bulkMarkPendingSalarySchema);
 
     return ok(
       c,

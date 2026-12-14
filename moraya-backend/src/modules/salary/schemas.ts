@@ -135,10 +135,17 @@ const bulkSalaryIdsSchema = z
 export const bulkMarkPaidSalarySchema = z.object({
   ids: bulkSalaryIdsSchema,
   creditedDate: dateSchema,
-  reason: z.string().trim().min(5).max(300),
+  // Optional: marking paid needs no reason.
+  reason: z.string().trim().min(5).max(300).optional(),
 }).strict();
 
-// Bulk back to Pending and bulk cancel: one reason for every record.
+// Bulk back to Pending: no reason needed.
+export const bulkMarkPendingSalarySchema = z.object({
+  ids: bulkSalaryIdsSchema,
+  reason: z.string().trim().min(5).max(300).optional(),
+}).strict();
+
+// Bulk cancel: one reason for every record.
 export const bulkSalaryReasonSchema = z.object({
   ids: bulkSalaryIdsSchema,
   reason: z.string().trim().min(5).max(300),

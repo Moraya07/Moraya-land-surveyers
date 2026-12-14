@@ -201,13 +201,11 @@ export async function updateIncome(
 
   assertIncomeDateAllowed(incomeDate, status);
 
-  const moneyChanged =
-    normalized.amountPaise !== existing.amountPaise ||
-    normalized.receivedPaise !== existing.receivedPaise;
-
-  if (moneyChanged && !input.reason) {
+  // Marking received, partly received or back to pending needs no reason.
+  // A reason is only needed when the total amount itself is changed.
+  if (normalized.amountPaise !== existing.amountPaise && !input.reason) {
     throw AppError.validation({
-      reason: ['A reason is required when changing income amounts.'],
+      reason: ['A reason is required when changing the income amount.'],
     });
   }
 
@@ -278,7 +276,7 @@ export async function bulkReceiveIncomes(
   auth: AuthContext,
   ids: readonly string[],
   incomeDate: string,
-  reason: string,
+  reason?: string,
 ): Promise<BulkResult> {
   // The date is shared by all rows, so a bad one fails the whole request.
   assertIncomeDateAllowed(incomeDate, 'RECEIVED');
@@ -307,7 +305,7 @@ export async function bulkReceiveIncomes(
     await updateIncome(db, auth, id, {
       status: 'RECEIVED',
       incomeDate,
-      reason,
+      ...(reason ? { reason } : {}),
     });
   });
 }

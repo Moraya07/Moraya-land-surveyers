@@ -119,16 +119,14 @@ export function SalaryDetailsPage() {
         patch.remarks = nextRemarks;
       }
 
-      const financialChanged =
-        amount !== salary.amountPaise ||
-        normalizedPaid !== salary.paidAmountPaise ||
-        status !== salary.status;
+      // A reason is only needed when the salary amount itself changes.
+      const financialChanged = amount !== salary.amountPaise;
 
       if (financialChanged && reason.trim().length < 5) {
         throw new Error(t('salaryDetails.edit.reasonRequired'));
       }
 
-      if (reason.trim()) {
+      if (financialChanged && reason.trim()) {
         patch.reason = reason.trim();
       }
 
@@ -229,15 +227,9 @@ export function SalaryDetailsPage() {
 
   const cancelled = salary.status === 'CANCELLED';
 
+  // The reason box shows only when the salary amount itself is changed.
   const financialChanged =
-    amount !== null &&
-    (amount !== salary.amountPaise ||
-      (status === 'PENDING'
-        ? 0
-        : status === 'PAID'
-          ? amount
-          : paidAmount ?? 0) !== salary.paidAmountPaise ||
-      status !== salary.status);
+    amount !== null && amount !== salary.amountPaise;
 
   return (
     <div className="space-y-5">
@@ -420,21 +412,23 @@ export function SalaryDetailsPage() {
             />
           </FormField>
 
-          <FormField
-            label={t('salaryDetails.edit.reason')}
-            htmlFor="salary-edit-reason"
-            required={financialChanged}
-            hint={t('salaryDetails.edit.reasonHint')}
-          >
-            <Textarea
-              id="salary-edit-reason"
-              value={reason}
-              onChange={(event) => setReason(event.currentTarget.value)}
-              maxLength={300}
-              showCount
-              rows={3}
-            />
-          </FormField>
+          {financialChanged && (
+            <FormField
+              label={t('salaryDetails.edit.reason')}
+              htmlFor="salary-edit-reason"
+              required
+              hint={t('salaryDetails.edit.reasonHint')}
+            >
+              <Textarea
+                id="salary-edit-reason"
+                value={reason}
+                onChange={(event) => setReason(event.currentTarget.value)}
+                maxLength={300}
+                showCount
+                rows={3}
+              />
+            </FormField>
+          )}
 
           {editError && (
             <p role="alert" className="text-sm text-bad">

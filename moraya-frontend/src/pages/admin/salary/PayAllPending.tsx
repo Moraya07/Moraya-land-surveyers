@@ -58,7 +58,7 @@ export function PayAllPending({ employeeId }: { employeeId: string }) {
           api.post<BulkResult>('/salary/bulk-mark-paid', {
             ids,
             creditedDate: input.creditedDate,
-            reason: input.reason,
+            ...(input.reason ? { reason: input.reason } : {}),
           }),
         { onProgress: setProcessed },
       ),

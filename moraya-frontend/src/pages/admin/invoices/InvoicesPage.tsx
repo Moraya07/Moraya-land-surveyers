@@ -1,7 +1,7 @@
 import { MobileFilters } from '../../../components/data/MobileFilters';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { FileSpreadsheet } from 'lucide-react';
 import { api } from '../../../api/client';
 import { useAuth } from '../../../api/session';
@@ -24,21 +24,6 @@ import { TextInput } from '../../../components/ui/fields/TextInput';
 import { Button } from '../../../components/ui/Button';
 import { ActionMenu } from '../../../components/ui/ActionMenu';
 import { useInvoiceExcel } from '../../../components/doc/useInvoiceExcel';
-import { invalidate } from '../../../api/invalidate';
-import { BulkActionBar } from '../../../components/data/BulkActionBar';
-import { BulkResultDialog } from '../../../components/data/BulkResultDialog';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { ReasonDialog } from '../../../components/ui/ReasonDialog';
-import { useToast } from '../../../components/ui/Toast';
-import { runInChunks, type BulkResult } from '../../../lib/bulk';
-import { useSelection } from '../../../lib/useSelection';
-import {
-  availableActions,
-  canSelect,
-  planInvoiceBulk,
-  skippedAsFailures,
-  type InvoiceBulkAction,
-} from '../../../lib/invoiceBulk';
 
 const defaults = { q: '', status: '', clientName: '', siteId: '', from: '', to: '', sort: 'invoiceDate:desc', page: '1' };
 const PAGE_SIZE = 25;
@@ -86,111 +71,6 @@ export function InvoicesPage() {
   const rows = result.data?.data ?? [];
   const meta = result.data?.meta as InvoiceMeta | undefined;
 
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const [selectMode, setSelectMode] = useState(false);
-  const [dialog, setDialog] = useState<InvoiceBulkAction | null>(null);
-  const [processed, setProcessed] = useState(0);
-  const [failures, setFailures] = useState<BulkResult['failed']>([]);
-  const [failureTitle, setFailureTitle] = useState('');
-  // Names kept from the moment of sending: the list reloads afterwards.
-  const [sentNames, setSentNames] = useState(new Map<string, string>());
-
-  // Cleared by itself when the page, sort, a filter or the search changes.
-  const selection = useSelection({
-    resetKey: JSON.stringify([params, search]),
-  });
-
-  const pageIds = rows.filter(canSelect).map((row) => row.id);
-  const rowsById = new Map(rows.map((row) => [row.id, row]));
-  // In the order the admin ticked them: invoices are numbered in this order.
-  const selectedRows = selection.selectedIds.flatMap((id) => {
-    const row = rowsById.get(id);
-    return row && canSelect(row) ? [row] : [];
-  });
-  const actions = availableActions(selectedRows);
-  const issuePlan = planInvoiceBulk(selectedRows, 'issue');
-  const cancelPlan = planInvoiceBulk(selectedRows, 'cancel');
-
-  const bulkMutation = useMutation({
-    mutationFn: (input: {
-      action: InvoiceBulkAction;
-      ids: string[];
-      reason?: string;
-      skipped: BulkResult['failed'];
-    }) =>
-      // One chunk after another, so the numbering order is kept.
-      runInChunks(
-        input.ids,
-        (ids) =>
-          input.action === 'issue'
-            ? api.post<BulkResult>('/invoices/bulk-issue', { ids })
-            : api.post<BulkResult>('/invoices/bulk-cancel', { ids, reason: input.reason }),
-        { onProgress: setProcessed },
-      ),
-    onSuccess: async (outcome, input) => {
-      selection.clear();
-      setSelectMode(false);
-      setDialog(null);
-
-      const counts = {
-        done: outcome.done.length,
-        failed: outcome.failed.length + input.skipped.length,
-      };
-      const key = input.action === 'issue' ? 'invoices.issueResult' : 'invoices.cancelResult';
-
-      if (counts.failed > 0) {
-        toast.error(t(key, counts));
-      } else {
-        toast.success(t(key, counts));
-      }
-
-      setFailureTitle(
-        t(input.action === 'issue' ? 'invoices.issueFailed' : 'invoices.cancelFailed'),
-      );
-      setFailures([...outcome.failed, ...input.skipped]);
-
-      // The same lists the single issue and cancel refresh.
-      await invalidate(queryClient, 'invoices', 'income', 'sites', 'dashboard');
-    },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t('errors.generic'));
-    },
-  });
-
-  const sending = useRef(false);
-  sending.current = bulkMutation.isPending;
-  const closeDialog = useCallback(() => {
-    if (!sending.current) setDialog(null);
-  }, []);
-
-  function send(action: InvoiceBulkAction, reason?: string) {
-    const plan = action === 'issue' ? issuePlan : cancelPlan;
-
-    setSentNames(
-      new Map(
-        selectedRows.map((row) => [
-          row.id,
-          `${row.invoiceNo ?? t('invoices.draft')} · ${row.clientName}`,
-        ]),
-      ),
-    );
-    setProcessed(0);
-    bulkMutation.mutate({
-      action,
-      ids: plan.send.map((row) => row.id),
-      reason,
-      skipped: skippedAsFailures(
-        plan.skipped,
-        t(action === 'issue' ? 'invoices.skipNotDraft' : 'invoices.skipNotCancellable'),
-      ),
-    });
-  }
-
-  const progress = bulkMutation.isPending
-    ? t('invoices.bulkProgress', { done: processed, total: bulkMutation.variables?.ids.length ?? 0 })
-    : '';
-
   // The menu sits inside a clickable row, so its clicks must not open the invoice.
   function rowMenu(row: InvoiceListItem) {
     if (!canManage) return null;
@@ -218,8 +98,8 @@ export function InvoicesPage() {
   ], [t, excel.busyId, canManage]);
 
   return (
-    <div className={selectMode ? 'space-y-5 pb-32' : 'space-y-5'}>
-      <PageHeader fab title={t('invoices.title')} actions={selectMode ? undefined : <Button onClick={() => navigate('/admin/invoices/new')}>{t('invoices.create')}</Button>} />
+    <div className="space-y-5">
+      <PageHeader fab title={t('invoices.title')} actions={<Button onClick={() => navigate('/admin/invoices/new')}>{t('invoices.create')}</Button>} />
       <SummaryStrip items={[
         { label: t('invoices.invoiced'), value: <Money paise={meta?.totals?.totalPaise ?? 0} /> },
         { label: t('invoices.received'), value: <Money paise={meta?.totals?.paidPaise ?? 0} />, tone: 'ok' },
@@ -252,28 +132,7 @@ export function InvoicesPage() {
         ]} />
       </section>
       </MobileFilters>
-      {canManage && (
-        <div className="flex justify-end">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setSelectMode((value) => !value);
-              selection.clear();
-            }}
-          >
-            {selectMode ? t('common.cancel') : t('invoices.select')}
-          </Button>
-        </div>
-      )}
       <ResponsiveList
-        selectable={selectMode}
-        selectedKeys={selection.selectedIds}
-        onToggle={(id, checked) => selection.toggle(id, checked)}
-        onToggleAll={(checked) => {
-          if (checked) selection.selectAll(pageIds);
-          else selection.clear();
-        }}
-        isSelectable={canSelect}
         rows={rows}
         getKey={(row) => row.id}
         columns={columns}
@@ -293,69 +152,6 @@ export function InvoicesPage() {
         </div>}
       />
       <Pagination page={Number(params.page)} pageSize={PAGE_SIZE} total={meta?.total ?? 0} onChange={(page) => setParams({ page: String(page) })} />
-
-      {selectMode && (
-        <BulkActionBar
-          count={selection.count}
-          onClear={selection.clear}
-          onSelectAll={pageIds.length > 0 ? () => selection.selectAll(pageIds) : undefined}
-          allSelected={selection.headerState(pageIds) === 'all'}
-        >
-          {actions.cancel && (
-            <Button variant="danger" disabled={bulkMutation.isPending} onClick={() => setDialog('cancel')}>
-              {t('invoices.bulkCancel')}
-            </Button>
-          )}
-          {actions.issue && (
-            <Button disabled={bulkMutation.isPending} onClick={() => setDialog('issue')}>
-              {t('invoices.bulkIssue')}
-            </Button>
-          )}
-        </BulkActionBar>
-      )}
-
-      <ConfirmDialog
-        open={dialog === 'issue'}
-        title={t('invoices.issueTitle')}
-        message={[
-          t('invoices.issueConfirm', { n: issuePlan.send.length }),
-          issuePlan.skipped.length > 0 ? t('invoices.bulkSkipped', { n: issuePlan.skipped.length }) : '',
-          progress,
-        ].filter(Boolean).join('\n\n')}
-        confirmLabel={t('invoices.bulkIssue')}
-        loading={bulkMutation.isPending}
-        onConfirm={() => {
-          if (issuePlan.send.length > 0) send('issue');
-        }}
-        onClose={closeDialog}
-      />
-
-      <ReasonDialog
-        open={dialog === 'cancel'}
-        title={t('invoices.cancelTitle')}
-        message={[
-          t('invoices.cancelDescription', { n: cancelPlan.send.length }),
-          cancelPlan.skipped.length > 0 ? t('invoices.bulkSkipped', { n: cancelPlan.skipped.length }) : '',
-          progress,
-        ].filter(Boolean).join(' ')}
-        label={t('invoices.cancelReason')}
-        minLength={5}
-        maxLength={300}
-        confirmLabel={t('invoices.bulkCancel')}
-        danger
-        loading={bulkMutation.isPending}
-        onSubmit={(reason) => {
-          if (cancelPlan.send.length > 0) send('cancel', reason);
-        }}
-        onClose={closeDialog}
-      />
-
-      <BulkResultDialog
-        failures={failures}
-        title={failureTitle}
-        getLabel={(id) => sentNames.get(id) ?? id}
-        onClose={() => setFailures([])}
-      />
     </div>
   );
 }

@@ -239,16 +239,11 @@ export async function updateSalary(
     creditedDate: creditedInput,
   });
 
-  const financialFieldsChanged =
-    amountPaise !== existing.amountPaise ||
-    normalized.paidAmountPaise !== existing.paidAmountPaise ||
-    status !== existing.status;
-
-  if (financialFieldsChanged && !input.reason) {
+  // Marking paid, partly paid or back to pending needs no reason. A reason is
+  // only needed when the salary amount itself is changed.
+  if (amountPaise !== existing.amountPaise && !input.reason) {
     throw AppError.validation({
-      reason: [
-        'A reason is required when changing salary amount, paid amount or status.',
-      ],
+      reason: ['A reason is required when changing the salary amount.'],
     });
   }
 
@@ -318,7 +313,7 @@ export async function bulkMarkSalariesPaid(
   auth: AuthContext,
   ids: readonly string[],
   creditedDate: string,
-  reason: string,
+  reason?: string,
   now: Date = new Date(),
 ): Promise<BulkResult> {
   // The date is shared by all rows, so a bad one fails the whole request.
@@ -349,7 +344,7 @@ export async function bulkMarkSalariesPaid(
     await updateSalary(db, auth, id, {
       status: 'PAID',
       creditedDate,
-      reason,
+      ...(reason ? { reason } : {}),
     });
   });
 }
@@ -362,7 +357,7 @@ export async function bulkMarkSalariesPending(
   db: SupabaseClient,
   auth: AuthContext,
   ids: readonly string[],
-  reason: string,
+  reason?: string,
 ): Promise<BulkResult> {
   return runBulk(ids, async (id) => {
     const existing = await getSalaryRowById(db, id);
@@ -382,7 +377,10 @@ export async function bulkMarkSalariesPending(
       );
     }
 
-    await updateSalary(db, auth, id, { status: 'PENDING', reason });
+    await updateSalary(db, auth, id, {
+      status: 'PENDING',
+      ...(reason ? { reason } : {}),
+    });
   });
 }
 

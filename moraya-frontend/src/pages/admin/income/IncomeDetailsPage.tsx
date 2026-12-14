@@ -93,11 +93,8 @@ export function IncomeDetailsPage() {
         body.remarks = remarks || null;
       }
 
-      if (
-        (amount !== row.amountPaise ||
-          received !== row.receivedPaise) &&
-        reason.trim()
-      ) {
+      // A reason is only needed when the total amount changes.
+      if (amount !== row.amountPaise && reason.trim()) {
         body.reason = reason.trim();
       }
 
@@ -164,7 +161,6 @@ export function IncomeDetailsPage() {
         incomeDate: new Date().toLocaleDateString('en-CA', {
           timeZone: 'Asia/Kolkata',
         }),
-        reason: t('incomeDetails.markReceivedReason'),
       }),
 
     onSuccess: async () => {
@@ -417,8 +413,7 @@ export function IncomeDetailsPage() {
             }
 
             if (
-              (amount !== row.amountPaise ||
-                received !== row.receivedPaise) &&
+              amount !== row.amountPaise &&
               reason.trim().length < 5
             ) {
               setError(
@@ -504,19 +499,21 @@ export function IncomeDetailsPage() {
             />
           </FormField>
 
-          <FormField
-            label={t('incomeDetails.edit.reason')}
-            hint={t('incomeDetails.edit.reasonHint')}
-          >
-            <Textarea
-              minLength={5}
-              maxLength={300}
-              value={reason}
-              onChange={(event) =>
-                setReason(event.target.value)
-              }
-            />
-          </FormField>
+          {amount !== row.amountPaise && (
+            <FormField
+              label={t('incomeDetails.edit.reason')}
+              hint={t('incomeDetails.edit.reasonHint')}
+            >
+              <Textarea
+                minLength={5}
+                maxLength={300}
+                value={reason}
+                onChange={(event) =>
+                  setReason(event.target.value)
+                }
+              />
+            </FormField>
+          )}
 
           {error && (
             <p role="alert" className="text-sm text-bad">

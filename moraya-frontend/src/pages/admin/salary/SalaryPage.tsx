@@ -194,7 +194,7 @@ export function SalaryPage() {
             ids,
             // Only "mark paid" takes a date; the other routes refuse it.
             ...(input.action === 'PAID' ? { creditedDate: input.creditedDate } : {}),
-            reason: input.reason,
+            ...(input.reason ? { reason: input.reason } : {}),
           }),
         { onProgress: setProcessed },
       ),

@@ -7,7 +7,7 @@ export function SitePage({ path }: { path: string }) {
   const Page = route.page;
 
   return (
-    <div className="relative min-h-screen bg-page text-ink">
+    <div className="site-theme relative min-h-screen bg-page text-ink">
       <SkipLink />
       <AnnouncementBar />
       <Header />

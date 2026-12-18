@@ -23,17 +23,17 @@ const WRAP = 'mx-auto w-full max-w-[1180px] px-4 sm:px-6';
 /* ---------- HERO (always dark) ---------- */
 export function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="hero-bg relative overflow-hidden text-white">
+    <section aria-labelledby="hero-title" className="hero-bg relative overflow-hidden bg-[#0c0c0c] text-white">
       <div className={`${WRAP} relative grid min-h-[calc(100svh-6.5rem)] items-center gap-10 py-12 lg:grid-cols-[1.4fr_1fr] lg:gap-14 lg:py-16`}>
         <div>
           <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white">
-            <MapPin size={14} aria-hidden="true" className="shrink-0 text-[#ff6b70]" />
+            <MapPin size={14} aria-hidden="true" className="shrink-0 text-brand-light" />
             {HERO.badge}
           </p>
 
           <h1 id="hero-title" className="mt-5 text-[34px] font-extrabold leading-[1.1] tracking-tight text-balance sm:text-5xl lg:text-[44px] xl:text-[52px]">
             <span className="block">{HERO.line1}</span>
-            <span className="block text-[#ff5a60]">{HERO.line2}</span>
+            <span className="block text-brand-light">{HERO.line2}</span>
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{HERO.text}</p>
@@ -54,7 +54,7 @@ export function Hero() {
             {SITE.stats.map((s) => (
               <div key={s.label}>
                 <dt className="sr-only">{s.label}</dt>
-                <dd className="text-[28px] font-extrabold leading-none text-[#ff5a60] sm:text-3xl">{s.value}</dd>
+                <dd className="text-[28px] font-extrabold leading-none text-brand-light sm:text-3xl">{s.value}</dd>
                 <dd className="mt-1.5 text-xs font-semibold uppercase tracking-widest text-white/70">{s.label}</dd>
               </div>
             ))}
@@ -67,7 +67,7 @@ export function Hero() {
         </div>
 
         <div className="relative mx-auto w-full max-w-[420px]">
-          <div aria-hidden="true" className="absolute -inset-6 rounded-[32px] bg-[#d71f26]/30 blur-3xl" />
+          <div aria-hidden="true" className="absolute -inset-6 rounded-[32px] bg-brand/30 blur-3xl" />
           <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/10 lg:aspect-[9/14]">
             <img
               src={HERO.image}
@@ -160,11 +160,11 @@ export function Services() {
               </a>
             </li>
           ))}
-          <li className="flex flex-col justify-center rounded-xl bg-[#d71f26] p-6 text-white sm:col-span-2">
+          <li className="flex flex-col justify-center rounded-xl bg-brand p-6 text-white sm:col-span-2">
             <h3 className="text-xl font-bold">Need a different survey?</h3>
             <p className="mt-2 text-sm text-white/90">Tell us about your site. We will guide you to the right survey.</p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <a href={`tel:${SITE.phone.tel}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-[#b5171d] hover:bg-white/90">
+              <a href={`tel:${SITE.phone.tel}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-brand-dark hover:bg-white/90">
                 <Phone size={16} aria-hidden="true" /> Call
               </a>
               <a href={whatsappUrl()} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/70 px-5 text-sm font-semibold text-white hover:bg-white/10">
@@ -219,10 +219,10 @@ export function VideoSection() {
   }
 
   return (
-    <section aria-labelledby="video-title" className="hero-bg text-white py-16 lg:py-24">
+    <section aria-labelledby="video-title" className="hero-bg bg-[#0c0c0c] text-white py-16 lg:py-24">
       <div className={`${WRAP} grid items-center gap-10 lg:grid-cols-2 lg:gap-16`}>
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#ff5a60]">SEE OUR WORK</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-light">SEE OUR WORK</p>
           <h2 id="video-title" className="mt-3 text-[28px] font-bold leading-tight tracking-tight sm:text-[34px] lg:text-[40px]">Watch Us in Action</h2>
           <p className="mt-4 max-w-md text-base leading-relaxed text-white/80">{VIDEO.description}</p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -276,7 +276,7 @@ export function Equipment() {
                 {image ? (
                   <img src={image} alt={alt ?? name} width={480} height={853} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                 ) : (
-                  <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#d71f26]/10 text-[#d71f26]"><Icon size={40} aria-hidden="true" /></span>
+                  <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand/10 text-brand"><Icon size={40} aria-hidden="true" /></span>
                 )}
               </div>
               <div className="p-5">

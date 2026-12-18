@@ -122,7 +122,7 @@ function PostPicture({ post }: { post: BlogPost }) {
   }
   const Icon = findService(post.relatedServices[0] ?? '')?.icon ?? BookOpen;
   return (
-    <div aria-hidden="true" className="flex aspect-[16/9] w-full items-center justify-center bg-[#d71f26]">
+    <div aria-hidden="true" className="flex aspect-[16/9] w-full items-center justify-center bg-brand">
       <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/15 text-white">
         <Icon size={32} />
       </span>
@@ -211,14 +211,14 @@ function Breadcrumb({ current }: { current: string }) {
 function CtaBand({ title, text }: { title: string; text: string }) {
   const white = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/70 px-5 text-sm font-semibold text-white hover:bg-white/10';
   return (
-    <section aria-labelledby="blog-cta-title" className="bg-[#d71f26] py-12 text-white">
+    <section aria-labelledby="blog-cta-title" className="bg-brand py-12 text-white">
       <div className={`${WRAP} flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between`}>
         <div>
           <h2 id="blog-cta-title" className="text-[24px] font-bold leading-tight sm:text-[28px]">{title}</h2>
           <p className="mt-2 max-w-xl text-sm text-white/90">{text}</p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <a href="/#contact" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-5 text-sm font-semibold text-[#b5171d] hover:bg-white/90">
+          <a href="/#contact" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-5 text-sm font-semibold text-brand-dark hover:bg-white/90">
             Send an enquiry
           </a>
           <a href={`tel:${SITE.phone.tel}`} className={white}>

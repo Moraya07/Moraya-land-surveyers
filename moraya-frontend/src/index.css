@@ -446,3 +446,57 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Public website theme (logo colours: red + black on white).
+ * Scoped to .site-theme so the work app keeps its own colours.
+ * Lives here (not in site.css) so the hero background is always in the main bundle.
+ */
+.site-theme {
+  --page: #faf7f5;
+  --page-rgb: 250 247 245;
+  --bg: #ffffff;
+  --bg-rgb: 255 255 255;
+  --border: #e9e2de;
+  --border-rgb: 233 226 222;
+  --ink: #101010;
+  --ink-rgb: 16 16 16;
+  --muted: #5d5753;
+  --muted-rgb: 93 87 83;
+  --primary: #dc1f1f;
+  --primary-rgb: 220 31 31;
+  --primary-h: #b81818;
+  --primary-h-rgb: 184 24 24;
+}
+
+[data-theme='dark'] .site-theme {
+  --page: #0e0e0e;
+  --page-rgb: 14 14 14;
+  --bg: #171515;
+  --bg-rgb: 23 21 21;
+  --border: #2b2726;
+  --border-rgb: 43 39 38;
+  --ink: #f6f2f0;
+  --ink-rgb: 246 242 240;
+  --muted: #a8a09b;
+  --muted-rgb: 168 160 155;
+  --primary: #f04545;
+  --primary-rgb: 240 69 69;
+  --primary-h: #ff6262;
+  --primary-h-rgb: 255 98 98;
+}
+
+@layer components {
+  /* Dark brand-black panel with a faint survey grid and a red glow. Always dark, in both themes. */
+  .hero-bg {
+    background-color: #0c0c0c;
+    background-image:
+      radial-gradient(ellipse 60% 55% at 85% 20%, rgb(220 31 31 / 0.28), transparent 70%),
+      radial-gradient(ellipse 45% 40% at 0% 100%, rgb(220 31 31 / 0.14), transparent 70%),
+      linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+      linear-gradient(160deg, #0a0a0a, #171212);
+    background-size: auto, auto, 48px 48px, 48px 48px, auto;
+    color: #ffffff;
+  }
+}

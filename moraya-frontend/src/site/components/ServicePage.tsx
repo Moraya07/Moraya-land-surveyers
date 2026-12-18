@@ -130,7 +130,7 @@ function Guides({ service }: { service: Service }) {
 
 function CtaBand({ service }: { service: Service }) {
   return (
-    <section aria-labelledby="cta-title" className="bg-[#d71f26] py-12 text-white">
+    <section aria-labelledby="cta-title" className="bg-brand py-12 text-white">
       <div className={`${WRAP} flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between`}>
         <div>
           <h2 id="cta-title" className="text-[24px] font-bold leading-tight sm:text-[28px]">
@@ -141,7 +141,7 @@ function CtaBand({ service }: { service: Service }) {
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <a href={enquiryHref(service)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-5 text-sm font-semibold text-[#b5171d] hover:bg-white/90">
+          <a href={enquiryHref(service)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-5 text-sm font-semibold text-brand-dark hover:bg-white/90">
             Send an enquiry
           </a>
           <a href={`tel:${SITE.phone.tel}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/70 px-5 text-sm font-semibold text-white hover:bg-white/10">

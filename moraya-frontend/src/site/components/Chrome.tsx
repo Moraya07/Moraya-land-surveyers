@@ -31,7 +31,7 @@ const NAV = [
 
 const BTN =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors';
-export const BTN_PRIMARY = `${BTN} bg-primary text-white hover:bg-primary-hover`;
+export const BTN_PRIMARY = `${BTN} bg-brand text-white hover:bg-brand-dark`;
 export const BTN_OUTLINE = `${BTN} border border-line bg-surface text-ink hover:border-primary hover:text-primary`;
 
 export function SkipLink() {
@@ -50,7 +50,7 @@ export function AnnouncementBar() {
   if (!open) return null;
 
   return (
-    <div className="relative bg-[#d71f26] px-12 py-2 text-center text-[13px] font-medium text-white">
+    <div className="relative bg-brand px-12 py-2 text-center text-[13px] font-medium text-white">
       Land survey in Pune and all India. Call or WhatsApp for a quote.
       <button
         type="button"

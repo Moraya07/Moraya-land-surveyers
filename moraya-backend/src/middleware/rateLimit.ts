@@ -15,6 +15,7 @@ import type { AppEnv, RateLimitBinding } from '../types/env';
 const WINDOW_MS = 60_000;
 const FALLBACK_IP_LIMIT = 30;
 const FALLBACK_ACCOUNT_LIMIT = 10;
+const FALLBACK_LEAD_LIMIT = 5;
 const MAX_TRACKED_KEYS = 5_000;
 
 interface Bucket {
@@ -146,6 +147,39 @@ export function authRateLimit(
             code: 'RATE_LIMITED',
             message:
               'Too many attempts. Please wait a minute and try again.',
+            requestId: c.get('requestId'),
+          },
+        },
+        429,
+      );
+    }
+
+    await next();
+  };
+}
+
+/** The visitor IP as set by Cloudflare. Not taken from X-Forwarded-For, which a script can fake. */
+export function leadClientIp(c: Context<AppEnv>): string {
+  return c.req.header('CF-Connecting-IP') ?? 'unknown';
+}
+
+/** Public lead form: 5 requests per minute per IP (LEAD_IP_LIMITER, memory fallback). */
+export function leadRateLimit(): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const allowed = await allow(
+      c.env?.LEAD_IP_LIMITER,
+      `leads:ip:${leadClientIp(c)}`,
+      FALLBACK_LEAD_LIMIT,
+    );
+
+    if (!allowed) {
+      c.header('Retry-After', '60');
+
+      return c.json(
+        {
+          error: {
+            code: 'RATE_LIMITED',
+            message: 'Too many attempts. Please wait a minute and try again.',
             requestId: c.get('requestId'),
           },
         },

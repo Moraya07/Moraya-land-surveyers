@@ -10,7 +10,7 @@ change `'NO'` to `'YES'` inside the file. Skip it on a brand-new empty project.
 
 ## How to run
 Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in this order**
-(or run `moraya_full_schema.sql` once, which is files 01-13 plus 15-21 joined together; file 14 (seed admin) and 99 (verify) are still run on their own):
+(or run `moraya_full_schema.sql` once, which is files 01-13, 15-23, 26 and 27 joined together; file 14 (seed admin) and 99 (verify) are still run on their own):
 
 | # | File | What it does |
 |---|------|--------------|
@@ -41,8 +41,9 @@ Supabase dashboard -> **SQL Editor** -> New query. Paste and run each file **in 
 | 24 | 24_backfill_fixed_salary.sql | **Optional manual data fill** (update U6): copies each employee's latest salary into the fixed salary. SELECT first, then UPDATE. Not a migration |
 | 25 | 25_check_joining_after_18.sql | **Read-only check** (update U9): lists employees whose joining date is before their 18th birthday (old data, not changed). Optional commented constraint for new rows only. Not a migration |
 | 26 | 26_employee_can_be_assistant.sql | Update U10: adds `employees.can_be_assistant` (default true). Turn it off for people who must not be picked as an assistant; the main admin can never be one. Same file as `moraya-backend/supabase/migrations/20261219000000_employee_can_be_assistant.sql` |
+| 27 | 27_website_leads.sql | Website task T14: adds `website_leads` (enquiries from the public website form), RLS on with no policies, service role only. Run BEFORE deploying the backend. Already included in `moraya_full_schema.sql`. Same file as `moraya-backend/supabase/migrations/20261220000000_website_leads.sql` |
 | 14 | 14_seed_main_admin.sql | **Edit first**, then run once: creates the first Main Admin |
-| 99 | 99_verify.sql | Optional check: expect 16 tables, 6 functions, RLS on 16 |
+| 99 | 99_verify.sql | Optional check: expect 17 tables, 6 functions, RLS on 17 |
 
 Run the files only once on an empty project (they use plain `create table`). To start over,
 Database -> reset, or drop the tables first.

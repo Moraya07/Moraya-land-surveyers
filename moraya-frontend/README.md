@@ -123,3 +123,19 @@ not as committed variables.
 `VITE_API_BASE_URL` must be set when building for production. Without it the
 app shows a clear "not connected to its server" error instead of calling `/api`
 on the static host.
+## Public website (landing page)
+
+The public website lives in the same project, in `src/site/`. It is prerendered
+to static HTML at build time, so search engines read the full text.
+
+- `/`, `/privacy`, `/terms` are the website. Everything else is the work app.
+- `src/main.tsx` picks the program: website bundle for public pages, app bundle
+  for the rest. An installed app (standalone window) opens `/` as the app.
+- All words and facts are in `src/site/content/*.ts`. Change them there.
+- `npm run build` = typecheck, browser build, then `npm run prerender`
+  (server build in `dist-ssr/`, then `scripts/prerender.mjs` writes the HTML,
+  meta tags, JSON-LD and `sitemap.xml`).
+- The enquiry form posts to `VITE_API_BASE_URL + /api/public/leads`
+  (backend task T14 in the master prompt). Until that endpoint exists the form
+  shows the "call or WhatsApp" message.
+- Images/video: `public/images`, `public/video`. They are not precached by the PWA.

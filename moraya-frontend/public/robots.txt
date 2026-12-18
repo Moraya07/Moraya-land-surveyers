@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /worker
+Disallow: /reset-password
+Disallow: /no-access
+
+Sitemap: https://morayalandsurveyors.com/sitemap.xml

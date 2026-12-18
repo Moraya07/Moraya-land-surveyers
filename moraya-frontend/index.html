@@ -11,7 +11,11 @@
     <meta name="apple-mobile-web-app-title" content="Moraya" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="moraya-build" content="%MORAYA_BUILD%" />
+    <!--seo-head-start-->
+    <title>Moraya Land Surveyors</title>
     <meta name="description" content="Moraya Land Surveyors work management application" />
+    <meta name="robots" content="noindex,nofollow" />
+    <!--seo-head-end-->
     <link rel="icon" type="image/svg+xml" href="/moraya-logo.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,11 +34,44 @@
         if (meta) meta.setAttribute('content', dark ? '#161a1f' : '#ffffff');
       })();
     </script>
-    <title>Moraya Land Surveyors</title>
+    <script>
+      /* Public pages are prerendered into this file. Any other address that
+         lands on it (the work app, the login page) must not look like the
+         website to search engines, and must not flash the website. */
+      (() => {
+        const p = location.pathname.replace(/\/+$/, '') || '/';
+        /* Keep in step with src/site/publicPaths.ts (a unit test checks this). */
+        const exact = ['/', '/privacy', '/terms', '/blog', '/service-areas', '/contact'];
+        const prefixes = ['/services/', '/blog/', '/service-areas/'];
+        const isPublic =
+          exact.indexOf(p) > -1 || prefixes.some((x) => p.indexOf(x) === 0);
+        const standalone =
+          matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        if (isPublic && !(p === '/' && standalone)) return;
+        document.documentElement.classList.add('is-app');
+        document.title = 'Moraya Land Surveyors';
+        document
+          .querySelectorAll('link[rel="canonical"],meta[property^="og:"],meta[name="twitter:card"],script[type="application/ld+json"]')
+          .forEach((el) => el.remove());
+        let robots = document.querySelector('meta[name="robots"]');
+        if (!robots) {
+          robots = document.createElement('meta');
+          robots.name = 'robots';
+          document.head.appendChild(robots);
+        }
+        robots.content = 'noindex,nofollow';
+        const d = document.querySelector('meta[name="description"]');
+        if (d) d.content = 'Moraya Land Surveyors work management application';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Moraya requires JavaScript to run. Please enable JavaScript.</noscript>
+    <script>
+      if (document.documentElement.classList.contains('is-app')) {
+        document.getElementById('root').textContent = '';
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -24,6 +24,7 @@ import { settingsRoutes, signatureRoutes } from './modules/settings/routes';
 import { auditRoutes } from './modules/audit/routes';
 import { reportsRoutes } from './reports/routes';
 import { exportRoutes } from './export/routes';
+import { leadsRoutes } from './modules/leads/routes';
 import { photoRoutes } from './modules/photo/routes';
 
 export function registerRoutes(app: Hono<AppEnv>): void {
@@ -35,6 +36,8 @@ export function registerRoutes(app: Hono<AppEnv>): void {
   );
 
   app.route('/api/auth', authRoutes);
+  // Public website form: no sign-in, so it must stay above requireAuth.
+  app.route('/api/public/leads', leadsRoutes);
   app.use('/api/*', requireAuth);
 
   // photoRoutes: /api/me/photo, /api/employees/:id/photo

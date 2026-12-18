@@ -36,12 +36,6 @@ import { SkeletonBlock } from './components/data/States';
 
 /* PUBLIC */
 
-const LandingPage = lazy(() =>
-  import('./pages/public/LandingPage').then((m) => ({
-    default: m.LandingPage,
-  })),
-);
-
 const LoginPage = lazy(() =>
   import('./pages/auth/LoginPage').then((m) => ({
     default: m.LoginPage,
@@ -415,8 +409,9 @@ function LoginRoute() {
 }
 
 /*
- * "/" is the public landing page only for visitors.
- * Anyone signed in goes straight to their own home.
+ * The public website at "/" is prerendered and served by src/site (see
+ * main.tsx). Inside the app, "/" only sends people on: signed-in users go
+ * to their own home, everyone else goes to the login page.
  */
 function HomeRoute() {
   const { status, user } = useAuth();
@@ -429,11 +424,7 @@ function HomeRoute() {
     return <Navigate to={roleHome(user.role)} replace />;
   }
 
-  return (
-    <Page>
-      <LandingPage />
-    </Page>
-  );
+  return <Navigate to="/login" replace />;
 }
 
 export function AppRoutes() {

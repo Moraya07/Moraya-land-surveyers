@@ -31,6 +31,12 @@ export interface Env {
   AUTH_IP_LIMITER?: RateLimitBinding;
   /** Per-account limiter (keyed by email) for the same endpoints. */
   AUTH_ACCOUNT_LIMITER?: RateLimitBinding;
+  /** Per-IP limiter for the public website lead form (5 per minute). */
+  LEAD_IP_LIMITER?: RateLimitBinding;
+  /** Secret for hashing visitor IPs (HMAC-SHA-256). Without it ip_hash stays empty. */
+  LEAD_HASH_SECRET?: string;
+  /** Cloudflare Turnstile secret. When set, the lead form must send a valid turnstileToken. */
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 export interface AuthContext {

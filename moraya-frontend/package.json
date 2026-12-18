@@ -5,13 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run check:content && tsc --noEmit && vite build && npm run prerender && npm run check:links",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "check:content": "node scripts/check-content.mjs",
+    "check:links": "node scripts/check-links.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "icons": "pwa-assets-generator",
-    "logo": "node scripts/prepare-logo.mjs"
+    "logo": "node scripts/prepare-logo.mjs",
+    "prerender": "vite build -c vite.ssr.config.ts && node scripts/prerender.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

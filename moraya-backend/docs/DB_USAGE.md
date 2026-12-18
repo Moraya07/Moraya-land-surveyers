@@ -17,6 +17,7 @@ Source of truth for the schema step. Derived from `.from(...)`, `.rpc(...)` and 
 | invoice_items, invoice_visit_dates | invoices, export | replaced wholesale on draft edit |
 | invoice_payments | invoices payments | status ACTIVE/CANCELLED |
 | settings | settings, invoices, export | keys: company, bank, invoice |
+| website_leads | leads (public) | insert only, via service role. status new/contacted/closed/spam; ip_hash is an HMAC, never the raw IP. RLS on, no policies |
 | audit_logs | audit, employees, sites, every write | filter: entity_type, entity_id, action, actor_id, created_at; index suggested on (entity_type, entity_id, created_at desc) |
 
 ## PostgREST embeds (relationship hints used)

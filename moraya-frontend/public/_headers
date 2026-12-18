@@ -15,3 +15,29 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The work app is not part of the website: keep it out of search results.
+/login
+  X-Robots-Tag: noindex, nofollow
+
+/reset-password
+  X-Robots-Tag: noindex, nofollow
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/worker/*
+  X-Robots-Tag: noindex, nofollow
+
+# Website images and video: long cache (file names change when content changes).
+/images/*
+  Cache-Control: public, max-age=2592000
+
+/video/*
+  Cache-Control: public, max-age=2592000
+
+# Security headers for every page.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -17,3 +17,10 @@ Open a terminal in the project directory and run:
 
 ```bash
 npm install
+
+## Public website leads (T14)
+
+`POST /api/public/leads` is the only endpoint that needs no sign-in. It saves enquiries from the
+website form into `website_leads`. Run `moraya-sql/27_website_leads.sql` before deploying, and set
+the secret `LEAD_HASH_SECRET` (and optionally `TURNSTILE_SECRET_KEY`) with `wrangler secret put`.
+Fields, protection and limits are in `docs/PUBLIC_LEADS.md`.

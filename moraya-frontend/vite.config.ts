@@ -51,7 +51,7 @@ export default defineConfig({
         name: 'Moraya Land Surveyors',
         short_name: 'Moraya',
         description: 'Work, expenses, billing and reports',
-        start_url: '/',
+        start_url: '/login',
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
@@ -76,7 +76,7 @@ export default defineConfig({
         // Pages are never stored in the precache. They always come from
         // the network first, so a new deploy shows at once.
         globPatterns: ['**/*.{js,css,svg,webp,png,woff2,ico}'],
-        globIgnores: ['**/version.json'],
+        globIgnores: ['**/version.json', 'images/**', 'video/**', 'og-default.jpg'],
         navigateFallback: null,
         runtimeCaching: [
           {
